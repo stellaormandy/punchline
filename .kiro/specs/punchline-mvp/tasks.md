@@ -8,7 +8,7 @@ All code targets are TypeScript (design.md interfaces are TypeScript).
 
 ## Tasks
 
-- [ ] 1. Scaffold project, dev tooling, and design tokens
+- [x] 1. Scaffold project, dev tooling, and design tokens
   - Create Vite + React + TypeScript (strict, `noUnusedLocals`, no `any`) app at workspace root
   - Add devDependencies: `vitest`, `fast-check`, `@napi-rs/canvas`, `@types/node`; configure `vitest --run` as the single-execution test command
   - Create directory skeleton per structure.md: `src/lib`, `src/components`, `src/pages`, `src/styles`, `tests`, `public`
@@ -17,8 +17,8 @@ All code targets are TypeScript (design.md interfaces are TypeScript).
   - Verification: `npm run dev` starts and `vitest --run` exits 0 with an empty suite
   - _Requirements: 7.1, 7.2, 7.3, 7.9, 7.17_
 
-- [ ] 2. Implement Hollerith encoder module (`src/lib/hollerith.ts`)
-  - [ ] 2.1 Implement encoding table and column encode/decode
+- [x] 2. Implement Hollerith encoder module (`src/lib/hollerith.ts`)
+  - [x] 2.1 Implement encoding table and column encode/decode
     - Define `type Row = 12 | 11 | 0 | … | 9`, `type ColumnPunches = ReadonlySet<Row>`, `BLANK`
     - Build `ENCODE_TABLE: Map<string, ColumnPunches>` for all 46 Supported_Characters exactly per the 029 table (digits, A–I/J–R/S–Z zones, 22 specials)
     - Derive `DECODE_TABLE` at module load using canonical set key `Array.from(punches).sort((a,b)=>a-b).join(',')`
@@ -26,11 +26,11 @@ All code targets are TypeScript (design.md interfaces are TypeScript).
     - No React imports anywhere in `src/lib/`
     - _Requirements: 2.1, 2.2, 2.3, 2.6_
 
-  - [ ] 2.2 Implement `sanitise(input): SanitiseResult`
+  - [x] 2.2 Implement `sanitise(input): SanitiseResult`
     - Uppercase A–Z, keep Supported_Characters, drop everything else, return `{ text, dropped: string[] }`
     - _Requirements: 1.4, 1.5, 2.3_
 
-  - [ ]* 2.3 Write unit and property tests for hollerith (`tests/hollerith.test.ts`)
+  - [x] 2.3 Write unit and property tests for hollerith (`tests/hollerith.test.ts`)
     - Unit: one test per encoding table entry (46), blank column ⇔ space, `decodeCol` returns null for punch patterns not in the table
     - **Property 1: Hollerith round-trip** — fast-check `fc.stringOf(fc.constantFrom(...SUPPORTED_CHARS))`; `decodeCol(encodeChar(ch)) === ch`; full string round-trips after uppercasing. **Validates: Requirements 2.1, 2.2, 2.3, 8.2**
     - **Property 2: Whitespace and invalid input rejection** — whitespace/unsupported-only inputs yield empty `text` and all originals in `dropped`. **Validates: Requirements 1.4, 1.5, 2.3**
@@ -39,24 +39,24 @@ All code targets are TypeScript (design.md interfaces are TypeScript).
     - Verification: `vitest --run`
     - _Requirements: 8.1, 8.2, 8.4_
 
-- [ ] 3. Implement geometry module (`src/lib/geometry.ts`)
-  - [ ] 3.1 Define all pixel constants and position functions
+- [x] 3. Implement geometry module (`src/lib/geometry.ts`)
+  - [x] 3.1 Define all pixel constants and position functions
     - Constants at 200 ppi: `CARD_WIDTH 1475`, `CARD_HEIGHT 650`, `COL_PITCH 17.4`, `COL_FIRST_X 50.2`, `ROW_PITCH 50`, `ROW_12_Y 50`, `HOLE_W 11`, `HOLE_H 25`, `DECK_GAP 20`, `FIDUCIAL_SIZE 24`, `FIDUCIAL_MARGIN 8`
     - `ROW_ORDER = [12, 11, 0, 1, …, 9]`; functions `rowY(row)`, `colX(col)`, `holeRect(col, row)`, `fiducialPositions(deckHeight)`
     - _Requirements: 3.2_
 
-  - [ ]* 3.2 Write unit tests for geometry (`tests/geometry.test.ts`)
+  - [x] 3.2 Write unit tests for geometry (`tests/geometry.test.ts`)
     - Column 1 centre = 50.2; row 12 centre = 50; colX(81) − colX(1) = 80 × 17.4 within tolerance; holeRect inside card bounds; fiducials at 8 px inset from all four deck corners
     - Verification: `vitest --run`
     - _Requirements: 3.2_
 
-- [ ] 4. Implement deck builder (`src/lib/deck.ts`)
-  - [ ] 4.1 Implement `buildDeck(message): Card[]`
+- [x] 4. Implement deck builder (`src/lib/deck.ts`)
+  - [x] 4.1 Implement `buildDeck(message): Card[]`
     - `interface Card { columns: ColumnPunches[] /* exactly 80 */; seqNum: string }`
     - Chunk sanitised message into 72-char pieces → columns 1–72 (pad with `BLANK`); encode `"PNCH" + zero-padded index` into columns 73–80; throw `RangeError` if message length > 720; return 1–10 cards
     - _Requirements: 1.3, 1.6, 2.4_
 
-  - [ ]* 4.2 Write unit and property tests for deck (`tests/deck.test.ts`)
+  - [x] 4.2 Write unit and property tests for deck (`tests/deck.test.ts`)
     - Unit: card 1 seq = `PNCH0001`, card 10 = `PNCH0010`; 72/80 boundary (char at col 72 is message, col 73 starts seq num); trailing spaces preserved on non-final cards, trimmed on final card
     - **Property 3: Deck column layout invariant** — every card has exactly 80 entries, cols 1–72 carry message padded with blanks, cols 73–80 encode seq chars. **Validates: Requirements 1.6, 2.4, 8.4, 8.6**
     - **Property 4: Sequence number ordering and uniqueness** — N cards ⇒ `PNCH0001`…`PNCH00NN`, no duplicates, in order. **Validates: Requirements 2.4, 4.10**
@@ -65,51 +65,51 @@ All code targets are TypeScript (design.md interfaces are TypeScript).
     - Verification: `vitest --run`
     - _Requirements: 8.1, 8.4, 8.6_
 
-- [ ] 5. Implement deck renderer (`src/lib/render.ts`)
-  - [ ] 5.1 Implement `renderDeck` with canvas factory injection
+- [x] 5. Implement deck renderer (`src/lib/render.ts`)
+  - [x] 5.1 Implement `renderDeck` with canvas factory injection
     - `type CanvasFactory`; `renderDeck(cards, canvasFactory?)`, `renderDeckToDataURL`, `renderDeckToBlob` (browser) — throw if neither browser canvas nor factory present
     - Canvas size `1475 × (n×650 + (n−1)×20 + 2×8)`; white background; fiducial squares; **version tag**: 4-px stripe at y=0, x=0..3 with RGBA `0x50 0x4E 0x43 0x01`
     - Per card: cream face, cut top-left corner, printed characters along the top edge (monospace), rectangular holes, separator rule between cols 72 and 73
     - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-  - [ ]* 5.2 Write renderer smoke test (`tests/render.test.ts`)
+  - [x] 5.2 Write renderer smoke test (`tests/render.test.ts`)
     - `@napi-rs/canvas` factory renders a 2-card deck; pixel buffer non-empty; version tag reads `PNC\x01` at (0..3, 0); fiducial squares dark at expected corners
     - Verification: `vitest --run`
     - _Requirements: 7.19, 8.7_
 
-- [ ] 6. Implement image decoder (`src/lib/decodeImage.ts`)
-  - [ ] 6.1 Implement `decodePixels` pipeline
+- [x] 6. Implement image decoder (`src/lib/decodeImage.ts`)
+  - [x] 6.1 Implement `decodePixels` pipeline
     - Input `Uint8ClampedArray, width, height`; read version tag first (unrecognised → `UnknownVersionError`); detect ≥ 3 corner fiducials (else `InvalidDeckError`); compute affine transform from found to canonical corners; sample canonical hole centres, brightness threshold 128
     - Reconstruct `ColumnPunches[][]`; decode seq nums (cols 73–80), sort cards by seq, warn on gaps/out-of-order (`DecodeWarning: 'missing-card' | 'out-of-order'`); decode text cols 1–72; `unreadable-col` warning marks bad columns visibly; trim trailing blanks on final card only
     - Return `DecodeResult { message, warnings }`
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 4.8, 4.9, 4.10, 4.11_
 
-  - [ ] 6.2 Implement `decodeImageFile(blob): Promise<string>` browser entry
+  - [x] 6.2 Implement `decodeImageFile(blob): Promise<string>` browser entry
     - Decode PNG blob (via `createImageBitmap` or `Image`) to pixels, delegate to `decodePixels`, map `InvalidDeckError`/`UnknownVersionError` to UI-facing message types
     - _Requirements: 4.1, 4.4, 4.9_
 
-  - [ ]* 6.3 Write unit tests for decode (`tests/decodeImage.test.ts`)
+  - [x] 6.3 Write unit tests for decode (`tests/decodeImage.test.ts`)
     - Clean-pixels decode returns the punched message; version-tag mismatch → `UnknownVersionError`; fiducial-removed pixels → `InvalidDeckError`; synthetic unreadable punch pattern → warning, decode continues; missing/out-of-order cards → warning + partial message
     - Verification: `vitest --run`
     - _Requirements: 4.4, 4.6, 4.9, 4.11_
 
-- [ ] 7. Write the image round-trip property tests (`tests/imageRoundTrip.test.ts`)
-  - [ ]* 7.1 Property 5 — full encode–decode round-trip
+- [x] 7. Write the image round-trip property tests (`tests/imageRoundTrip.test.ts`)
+  - [x] 7.1 Property 5 — full encode–decode round-trip
     - **Property 5: sanitise → buildDeck → renderDeck → decodePixels returns the original string** (supported chars, 1–720, no trailing space), ≥ 100 iterations via fast-check, Node-only with `@napi-rs/canvas`. **Validates: Requirements 8.2, 8.3**
     - Verification: `vitest --run`
-  - [ ]* 7.2 Property 6 — resize and JPEG tolerance
+  - [x] 7.2 Property 6 — resize and JPEG tolerance
     - Render, scale to random 0.5×–1.5×, re-encode JPEG at quality ≥ 0.7 (via `@napi-rs/canvas` encode), then `decodePixels` returns the original message. **Validates: Requirements 4.3, 8.3**
     - Verification: `vitest --run`
-  - [ ]* 7.3 Re-verify lib property suite alongside (Properties 1–4, 7, 8 still green)
+  - [x] 7.3 Re-verify lib property suite alongside (Properties 1–4, 7, 8 still green)
     - Full `vitest --run` passes with zero failures before any UI work starts
     - _Requirements: 8.5_
 
-- [ ] 8. Implement Then vs Now content module (`src/lib/thenVsNowContent.ts`)
+- [x] 8. Implement Then vs Now content module (`src/lib/thenVsNowContent.ts`)
   - Hand-written, brief, friendly copy sourced from a version-controlled file; no invented statistics, no trademarks; refer to "80-column punch cards"; expose computed values (cards, characters, holes, UTF-8 bytes) as a pure function of the decoded message
   - Verification: unit assertions that copy contains no forbidden terms ("IBM", etc.) and byte count matches `new TextEncoder().encode(message).length`
   - _Requirements: 6.1, 6.2, 6.3, 6.4_
 
-- [ ] 9. Checkpoint — lib complete
+- [x] 9. Checkpoint — lib complete
   - Ensure all tests pass via `vitest --run`, ask the user if questions arise. No UI work starts before this passes.
 
 - [ ] 10. Build core card UI components
