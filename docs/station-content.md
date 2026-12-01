@@ -114,7 +114,7 @@ Keypunch operators, mostly women, typed data onto cards at desks, often in large
 **Callouts**
 - **Feed hopper** — Load the deck here. Cards were pulled from the bottom one at a time.
 - **Reading brush** — Looked at just one column of each card.
-- **13 pockets** — One for each of the 12 hole rows, plus one for cards with no hole in that column (rejects).
+- **Pockets** — Real sorters had 13: one for each of the 12 hole rows, plus one for cards with no hole in that column (rejects).
 
 **How it really worked**
 The sorter could only look at one column per pass. To sort by a longer value, operators sorted on the last column first, gathered the pockets back up in order, and ran the deck through again for each column. Programmers now call this a radix sort.
@@ -185,6 +185,39 @@ Tapes were taken off the drive and filed on racks, sometimes for years. When a j
 **Interaction:** Drag a new reel from the Tape drive onto the rack (or press "Store"). Tap a stored reel to load it back onto the drive and read it.
 
 ---
+
+## Callout anchors (for drawing the leader lines)
+
+Each callout's leader line ends at a point on the machine drawing. Points are in the illustration's own viewBox units (the numbers in each SVG's `viewBox`), so they stay correct at any zoom: convert with the station's `drawn` rect from `src/lib/sceneLayout.ts` (`worldX = drawn.x + px * drawn.w / viewBoxWidth`, same for y). "Side" is where the label box should sit relative to the machine.
+
+| Station (viewBox) | Callout | Point (x, y) | Side |
+|---|---|---|---|
+| CPU (280×150) | Console lights | 140, 46 | top |
+| | Memory | 40, 100 | left |
+| | Control buttons | 204, 72 | right |
+| Card reader (280×150) | Input hopper | 72, 30 | left |
+| | Reading station | 140, 85 | bottom |
+| | Stacker | 208, 30 | right |
+| Card output (200×180) | Punch unit | 100, 66 | left |
+| | Output tray | 100, 144 | right |
+| Card stack (200×160) | Printed top edge | 100, 42 | top |
+| | Columns 73–80 | 162, 58 | right |
+| | Cut corner | 46, 38 | left |
+| Keypunch (220×200) | Keyboard | 110, 145 | bottom |
+| | Punch station | 150, 62 | right |
+| | Printing head | 100, 44 | top |
+| | Chip box | 30, 100 | left |
+| Sorter (240×150) | Feed hopper | 181, 22 | right |
+| | Reading brush | 60, 42 | left |
+| | Pockets | 120, 116 | bottom |
+| Printer (240×180) | Paper feed | 70, 44 | left |
+| | Print line | 120, 102 | right |
+| | Output | 140, 22 | top |
+| Tape drive (180×280) | Reels | 66, 66 | left |
+| | Read/write head | 140, 105 | right |
+| | Vacuum column | 90, 190 | right |
+| Tape storage (220×160) | Tape rack | 110, 56 | top |
+| | Labels | 50, 108 | left |
 
 ## Fact-check notes (not shown in the app)
 
