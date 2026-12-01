@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 /**
- * Room.test.tsx — example tests for the simplified fit-to-screen Home_Scene.
+ * Room.test.tsx — example tests for the single-SVG room and its viewBox camera.
+ *
+ * (Header below describes the original version; the current Room drives a
+ * viewBox "camera" on the scene svg instead of a transform on an inner group,
+ * and shows station info in an HTML panel outside the svg.)
  *
  * The Home_View is now ONE inline `<svg class="room__scene">` with a fixed
  * viewBox (the padded layoutExtent) and `preserveAspectRatio="xMidYMid meet"`,
@@ -78,44 +82,36 @@ vi.mock('framer-motion', motionMock);
 
 import { Room } from '../src/components/Room.js';
 import { STATIONS } from '../src/lib/stations.js';
+import {
+  HOME_REGION,
+  SCENE,
+  focusRegion,
+  frameRegion,
+  viewBoxString,
+} from '../src/lib/sceneLayout.js';
 
-interface ZoomAnimate {
-  x: number;
-  y: number;
-  scale: number;
-}
-
-/**
- * Look up the scene zoom `<g>` (`.room__scene-zoom`). React re-renders replace
- * this node, so it is re-queried on every read rather than cached.
- */
-function getZoomGroup(container: HTMLElement): Element {
-  const g = container.querySelector('.room__scene-zoom');
-  if (!g) throw new Error('room scene zoom group not found');
-  return g;
-}
-
-/** Read the live `{x, y, scale}` the Room is driving onto the scene zoom group. */
-function readAnimate(container: HTMLElement): ZoomAnimate {
-  const raw = getZoomGroup(container).getAttribute('data-animate');
-  const parsed = raw ? (JSON.parse(raw) as Partial<ZoomAnimate>) : {};
-  return { x: parsed.x ?? 0, y: parsed.y ?? 0, scale: parsed.scale ?? 1 };
-}
-
-/** Read the transition object the Room applies to the scene zoom group. */
-function readTransition(container: HTMLElement): Record<string, unknown> {
-  const raw = getZoomGroup(container).getAttribute('data-transition');
-  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-}
-
-/** The Home_Scene svg (also the blank-area click target). */
-function getScene(container: HTMLElement): SVGSVGElement {
+/** The scene svg (the camera lives on its animated viewBox). */
+function getScene(container: HTMLElement): Element {
   const svg = container.querySelector('svg.room__scene');
-  if (!(svg instanceof SVGSVGElement)) throw new Error('room scene svg not found');
+  if (!svg) throw new Error('room scene svg not found');
   return svg;
 }
 
-/** Install a `matchMedia` stub reporting the given reduced-motion preference. */
+/** The viewBox string the Room is currently animating the scene to. */
+function readViewBox(container: HTMLElement): string {
+  const raw = getScene(container).getAttribute('data-animate');
+  const parsed = raw ? (JSON.parse(raw) as { viewBox?: string }) : {};
+  return parsed.viewBox ?? '';
+}
+
+function readTransition(container: HTMLElement): Record<string, unknown> {
+  const raw = getScene(container).getAttribute('data-transition');
+  return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+}
+
+/** jsdom measures 0×0, so the Room falls back to a 1440×900 screen. */
+const HOME_VB = viewBoxString(frameRegion(HOME_REGION, 1440, 900));
+
 function mockMatchMedia(reduce: boolean): void {
   vi.stubGlobal(
     'matchMedia',
@@ -132,7 +128,6 @@ function mockMatchMedia(reduce: boolean): void {
   );
 }
 
-/** Open a station by clicking its overview tile button, and assert its panel mounts. */
 function openStation(id: string) {
   const def = STATIONS.find((s) => s.id === id);
   if (!def) throw new Error(`no station ${id}`);
@@ -150,202 +145,130 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Home_Scene renders one scene svg with nine station tiles (Requirements 1.1, 1.3)', () => {
+describe('the room is one svg scene', () => {
   it('renders exactly one svg.room__scene', () => {
     const { container } = render(<Room />);
     expect(container.querySelectorAll('svg.room__scene')).toHaveLength(1);
   });
 
-  it('renders all nine stations as openable tiles', () => {
+  it('renders all nine machines as openable buttons, in STATIONS order', () => {
     render(<Room />);
-
-    for (const station of STATIONS) {
-      expect(
-        screen.getByRole('button', { name: `Open ${station.label}` }),
-      ).toBeTruthy();
-    }
-    const openButtons = screen
+    const buttons = screen
       .getAllByRole('button')
       .filter((b) => /^Open /.test(b.getAttribute('aria-label') ?? ''));
-    expect(openButtons).toHaveLength(STATIONS.length);
-    expect(STATIONS).toHaveLength(9);
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(
+      STATIONS.map((s) => `Open ${s.label}`),
+    );
+    for (const b of buttons) expect(b.getAttribute('tabindex')).toBe('0');
   });
 
-  it('places one world-px foreignObject tile per station at its tile rect', () => {
+  it('draws each machine at its fitted art rect inside the scene', () => {
     const { container } = render(<Room />);
-
-    const tiles = container.querySelectorAll('svg.room__scene foreignObject');
-    expect(tiles).toHaveLength(STATIONS.length);
-
-    // Each station's tile carries a data-station marker; walk up to its
-    // foreignObject and assert the world-px x/y/width/height match stations.ts.
-    for (const station of STATIONS) {
-      const marker = container.querySelector<HTMLElement>(
-        `[data-station="${station.id}"]`,
-      );
-      const fo = marker?.closest('foreignObject');
-      if (!fo) throw new Error(`foreignObject for "${station.id}" not found`);
-      expect(fo.getAttribute('x')).toBe(`${station.tile.x}`);
-      expect(fo.getAttribute('y')).toBe(`${station.tile.y}`);
-      expect(fo.getAttribute('width')).toBe(`${station.tile.w}`);
-      expect(fo.getAttribute('height')).toBe(`${station.tile.h}`);
+    for (const s of SCENE) {
+      const art = container.querySelector(`[data-station="${s.id}"] [data-role="machine"]`);
+      if (!art) throw new Error(`art for ${s.id} not found`);
+      expect(Number(art.getAttribute('x'))).toBeCloseTo(s.drawn.x);
+      expect(Number(art.getAttribute('y'))).toBeCloseTo(s.drawn.y);
+      expect(Number(art.getAttribute('width'))).toBeCloseTo(s.drawn.w);
+      expect(Number(art.getAttribute('height'))).toBeCloseTo(s.drawn.h);
     }
   });
 
-  it('carries the "punchline" wordmark on the CPU tile', () => {
+  it('shows every station label and the "punchline" wordmark', () => {
     render(<Room />);
+    for (const s of STATIONS) expect(screen.getByTestId(`station-label-${s.id}`).textContent).toBe(s.label);
     expect(screen.getByText('punchline')).toBeTruthy();
   });
 
-  it('starts at the Home_View with an identity zoom transform', () => {
-    const { container } = render(<Room />);
-    const animate = readAnimate(container);
-    expect(animate.x).toBe(0);
-    expect(animate.y).toBe(0);
-    expect(animate.scale).toBe(1);
-  });
-
-  it('mounts the static data-flow arrow layer inside the scene', () => {
+  it('draws the nine static data-flow arrows inside the scene', () => {
     const { container } = render(<Room />);
     const flow = container.querySelector('svg.room__scene .room__flow');
-    expect(flow).not.toBeNull();
     expect(flow?.getAttribute('aria-hidden')).toBe('true');
+    expect(container.querySelectorAll('.room__flow-line')).toHaveLength(9);
+  });
+
+  it('starts on the zoomed-in Home_View camera', () => {
+    const { container } = render(<Room />);
+    expect(readViewBox(container)).toBe(HOME_VB);
   });
 });
 
-describe('Opening a station enters Focus_Mode (Requirements 2.1, 2.2)', () => {
-  it('mounts the station panel and applies a zoom-in transform on click', () => {
+describe('clicking a machine focuses it', () => {
+  it('opens its info panel and moves the camera to frame it', () => {
     const { container } = render(<Room />);
-    const tape = STATIONS.find((s) => s.id === 'tape')!;
-
-    // Before: no panel, identity zoom.
-    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
-    expect(readAnimate(container).scale).toBe(1);
-
-    // Clicking the tile mounts its controls region and zooms the scene in
-    // (scale > 1), and the overview tile for that station is gone.
+    expect(screen.queryByRole('region', { name: 'Tape drive' })).toBeNull();
     openStation('tape');
-    const animate = readAnimate(container);
-    expect(animate.scale).toBeGreaterThan(1);
-    expect(
-      screen.queryByRole('button', { name: `Open ${tape.label}` }),
-    ).toBeNull();
+    const vb = readViewBox(container);
+    expect(vb).not.toBe(HOME_VB);
+    // The camera now frames the tape drive: its framing region is inside the viewBox.
+    const [x, y, w, h] = vb.split(' ').map(Number) as [number, number, number, number];
+    const r = focusRegion('tape');
+    expect(x).toBeLessThanOrEqual(r.x + 0.01);
+    expect(y).toBeLessThanOrEqual(r.y + 0.01);
+    expect(x + w).toBeGreaterThanOrEqual(r.x + r.w - 0.01);
+    expect(y + h).toBeGreaterThanOrEqual(r.y + r.h - 0.01);
+    // and it is zoomed in compared with home.
+    expect(w).toBeLessThan(Number(HOME_VB.split(' ')[2]));
   });
 
-  it('opens a station with Enter on its focused button', () => {
+  it('opens with Enter on a focused machine', () => {
     render(<Room />);
-    const station = STATIONS[0]!;
-    const button = screen.getByRole('button', { name: `Open ${station.label}` });
-    // Enter on a native <button> fires a click, opening the station.
-    fireEvent.keyDown(button, { key: 'Enter' });
-    fireEvent.click(button);
-    expect(screen.getByRole('region', { name: station.label })).toBeTruthy();
+    const btn = screen.getByRole('button', { name: 'Open Printer' });
+    fireEvent.keyDown(btn, { key: 'Enter' });
+    expect(screen.getByRole('region', { name: 'Printer' })).toBeTruthy();
   });
 
-  it('exposes a "Back to room" control inside the focused station', () => {
+  it('moves straight to another machine when one is already focused', () => {
     render(<Room />);
-    const tape = openStation('tape');
-    const panel = screen.getByRole('region', { name: tape.label });
-    expect(within(panel).getByRole('button', { name: /back/i })).toBeTruthy();
+    openStation('tape');
+    openStation('printer');
+    expect(screen.queryByRole('region', { name: 'Tape drive' })).toBeNull();
+  });
+
+  it('shows the plain-language explanation in the panel', () => {
+    render(<Room />);
+    openStation('sorter');
+    const region = screen.getByRole('region', { name: 'Sorter' });
+    expect(within(region).getByRole('heading', { name: 'Sorter' })).toBeTruthy();
   });
 });
 
-describe('Returning to the Home_View (Requirements 2.3, 2.4)', () => {
-  it('pressing Escape while a station is open returns home and resets the zoom', () => {
+describe('returning home', () => {
+  it('Escape returns home', () => {
     const { container } = render(<Room />);
-    const tape = openStation('tape');
-    expect(readAnimate(container).scale).toBeGreaterThan(1);
-
-    // Escape anywhere returns to the Home_View (the Room listens on window).
+    openStation('tape');
     fireEvent.keyDown(window, { key: 'Escape' });
-
-    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
-    expect(
-      screen.getByRole('button', { name: `Open ${tape.label}` }),
-    ).toBeTruthy();
-    const animate = readAnimate(container);
-    expect(animate.x).toBe(0);
-    expect(animate.y).toBe(0);
-    expect(animate.scale).toBe(1);
+    expect(screen.queryByRole('region', { name: 'Tape drive' })).toBeNull();
+    expect(readViewBox(container)).toBe(HOME_VB);
   });
 
-  it('a click on blank scene space returns home and resets the zoom', () => {
+  it('a click on blank scene space returns home', () => {
     const { container } = render(<Room />);
-    const tape = openStation('tape');
-    expect(readAnimate(container).scale).toBeGreaterThan(1);
-
-    // A click whose target is the scene background (not a station frame) is
-    // blank-area and returns to the Home_View, clearing focus.
+    openStation('tape');
     fireEvent.click(getScene(container));
-
-    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
-    expect(
-      screen.getByRole('button', { name: `Open ${tape.label}` }),
-    ).toBeTruthy();
-    const animate = readAnimate(container);
-    expect(animate.x).toBe(0);
-    expect(animate.y).toBe(0);
-    expect(animate.scale).toBe(1);
+    expect(screen.queryByRole('region', { name: 'Tape drive' })).toBeNull();
+    expect(readViewBox(container)).toBe(HOME_VB);
   });
 
-  it('activating the hidden "Back to room" control returns home', () => {
-    const { container } = render(<Room />);
-    const tape = openStation('tape');
-
-    const back = screen.getByRole('button', { name: /back to room/i });
-    fireEvent.click(back);
-
-    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
-    expect(
-      screen.getByRole('button', { name: `Open ${tape.label}` }),
-    ).toBeTruthy();
-    expect(readAnimate(container).scale).toBe(1);
+  it('the hidden "Back to room" control returns home', () => {
+    render(<Room />);
+    openStation('tape');
+    fireEvent.click(screen.getByTestId('back-to-room'));
+    expect(screen.queryByRole('region', { name: 'Tape drive' })).toBeNull();
   });
 });
 
-describe('Focus zoom transition respects reduced motion (Requirement 2.7)', () => {
-  it('uses an instant (zero-duration) transition under reduced motion', () => {
+describe('camera motion respects reduced motion', () => {
+  it('is instant under reduced motion', () => {
     mockMatchMedia(true);
     const { container } = render(<Room />);
     openStation('tape');
-
-    const transition = readTransition(container);
-    expect(transition.duration).toBe(0);
-    expect(readAnimate(container).scale).toBeGreaterThan(1);
+    expect(readTransition(container)).toEqual({ duration: 0 });
   });
 
-  it('uses a spring transition when motion is allowed', () => {
-    mockMatchMedia(false);
+  it('uses a spring when motion is allowed', () => {
     const { container } = render(<Room />);
     openStation('tape');
-
-    const transition = readTransition(container);
-    expect(transition.type).toBe('spring');
-    expect(transition.duration).toBeUndefined();
-  });
-});
-
-describe('Station machines are focusable in DOM order (Requirement 3.1)', () => {
-  it('renders the nine open-buttons in the same order as STATIONS', () => {
-    render(<Room />);
-    const openButtons = screen
-      .getAllByRole('button')
-      .filter((b) => /^Open /.test(b.getAttribute('aria-label') ?? ''));
-    const labels = openButtons.map((b) =>
-      (b.getAttribute('aria-label') ?? '').replace(/^Open /, ''),
-    );
-    expect(labels).toEqual(STATIONS.map((s) => s.label));
-  });
-
-  it('keeps every overview button keyboard-focusable (no tabIndex -1)', () => {
-    render(<Room />);
-    const openButtons = screen
-      .getAllByRole('button')
-      .filter((b) => /^Open /.test(b.getAttribute('aria-label') ?? ''));
-    for (const b of openButtons) {
-      // A native <button> with no tabIndex (or tabIndex 0) is in the Tab order.
-      const ti = b.getAttribute('tabindex');
-      expect(ti === null || ti === '0').toBe(true);
-    }
+    expect(readTransition(container).type).toBe('spring');
   });
 });

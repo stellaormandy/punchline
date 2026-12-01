@@ -749,3 +749,15 @@ Add an npm script `"test:e2e": "playwright test"`. `npm run dev` (and `playwrigh
 - Contrast audit of the forced-light theme (13.4).
 - No console errors during a full compose→save→decode→print session (13.7).
 - **UI verification after layout change (steering):** open `http://localhost:5173` with the Playwright browser, screenshot at desktop (1440×900) and mobile (390×844), and check for overlapping tiles, cut-off content, and console errors; and run the `tests/e2e/room-layout.spec.ts` E2E_Layout_Check before marking layout work done (17.8).
+
+## Implementation update: single-SVG room with a viewBox camera
+
+This replaces the earlier foreignObject tiles and the transform-based zoom, which caused clipped labels, square "ghost" shadow boxes, floating arrows and off-center focus.
+
+- **One SVG scene.** `Room.tsx` renders every machine illustration (as a nested `<svg>` placed at its fitted rect), every label and the CPU wordmark (as SVG `<text>`), and every arrow inside one `<svg class="room__scene">`. Illustrations use `overflow: visible` so their drop shadows are never clipped into squares.
+- **Drawn layout (`src/lib/sceneLayout.ts`).** For each station: `artBox` (tile minus padding, label band and, for the CPU, the wordmark band), `drawn` (the illustration's aspect-fitted viewport), `content` (the part of `drawn` that actually contains drawing, from `ART_CONTENT`), label/wordmark anchors, and `occupied` (content + label + wordmark).
+- **Arrows** attach to each station's `occupied` rect with a fixed `ARROW_GAP`. A connector is one straight line when the two machines share enough span on the cross axis, otherwise a three-segment route that leaves and arrives perpendicular to each machine. Arrowheads are SVG markers whose tip sits exactly on the path end.
+- **Camera = the scene's `viewBox`.** `frameRegion(region, vw, vh, avail)` returns a viewBox at the screen's aspect ratio that fits `region` inside the available screen area, centered. Home frames `HOME_REGION` (zoomed in on the CPU, with outer machines partly in frame). Focus frames `focusRegion(id)` inside the space left of the info panel (desktop) or above the bottom sheet (mobile, < 768px). Framer Motion animates the viewBox (instant under reduced motion).
+- **Info panel outside the SVG.** Focus mode shows an HTML panel (right side on desktop, bottom sheet on mobile) with the station name, the "how it really worked" note and the station controls (Keypunch → Compose, Card stack → stack browser). Controls never squash or clip the machine art.
+- **Interaction.** Click / Enter / Space on a machine focuses it; clicking another machine moves straight to it; clicking blank scene space, Escape, or the visually hidden "Back to room" button returns home. No panning, dragging, snapping or mini-map.
+- **Tests.** `tests/sceneLayout.test.ts` (property-based): machines stay inside tiles and never overlap, every arrow starts/ends within `ARROW_GAP` of its machines, `fitAspect` and `frameRegion` always contain their region at the right aspect. `tests/e2e/room-layout.spec.ts` checks real on-screen boxes at home and for every focused station on desktop and mobile.

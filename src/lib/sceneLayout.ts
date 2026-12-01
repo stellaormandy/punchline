@@ -1,0 +1,322 @@
+/**
+ * sceneLayout.ts — where things are actually DRAWN inside the Home_Scene.
+ *
+ * `stations.ts` defines each station's tile rect (the space it may use). This
+ * module works out, for every station, the rect its machine illustration really
+ * occupies inside that tile (the illustration keeps its aspect ratio, so it is
+ * usually narrower or shorter than the tile), where the station label sits,
+ * and where the CPU's "punchline" wordmark sits. Arrows and camera framing are
+ * computed from these DRAWN rects, not the tile rects, so arrows touch the
+ * machines and the camera frames what the user actually sees.
+ *
+ * Pure TypeScript: no React, no DOM. All values are in world px (the Room's
+ * SVG user space).
+ */
+
+import {
+  STATIONS,
+  FLOW_ARROWS,
+  type FlowArrow,
+  type StationDef,
+  type StationId,
+  type TileRect,
+} from './stations.js';
+
+/** Illustration viewBox sizes (width, height), one per station's SVG. */
+export const ART_ASPECT: Record<StationId, { w: number; h: number }> = {
+  cpu: { w: 280, h: 150 },
+  tape: { w: 180, h: 280 },
+  tapeStorage: { w: 220, h: 160 },
+  printer: { w: 240, h: 180 },
+  cardOutput: { w: 200, h: 180 },
+  stack: { w: 200, h: 160 },
+  reader: { w: 280, h: 150 },
+  keypunch: { w: 220, h: 200 },
+  sorter: { w: 240, h: 150 },
+};
+
+/**
+ * The part of each illustration's viewBox that actually has drawing in it
+ * (x0, y0, x1, y1 in viewBox units, measured from the SVGs). The SVGs leave
+ * some empty margin; arrows and labels attach to the real drawing, not the
+ * empty margin, so nothing looks like it is floating.
+ */
+export const ART_CONTENT: Record<StationId, [number, number, number, number]> = {
+  cpu: [18, 22, 262, 126],
+  tape: [22, 12, 158, 268],
+  tapeStorage: [16, 20, 204, 144],
+  printer: [26, 18, 214, 164],
+  cardOutput: [28, 24, 172, 164],
+  stack: [31, 31, 178, 156],
+  reader: [20, 20, 260, 130],
+  keypunch: [20, 40, 200, 182],
+  sorter: [18, 12, 222, 140],
+};
+
+/** Inner padding between the tile edge and the art box (world px). */
+export const TILE_PAD = 8;
+/** Height reserved below the art for the station label (world px). */
+export const LABEL_BAND = 40;
+/** Height reserved above the CPU art for the "punchline" wordmark (world px). */
+export const WORDMARK_BAND = 58;
+/** Gap between a machine's occupied rect and an arrow endpoint (world px). */
+export const ARROW_GAP = 14;
+/** Minimum shared span needed to draw a perfectly straight connector. */
+const MIN_SHARED_SPAN = 24;
+
+export interface StationLayout {
+  id: StationId;
+  label: string;
+  /** The box the illustration is fitted into (aspect-preserving, centered). */
+  artBox: TileRect;
+  /** Where the illustration's svg viewport is placed inside `artBox`. */
+  drawn: TileRect;
+  /** The part of `drawn` that actually contains drawing (no empty margin). */
+  content: TileRect;
+  /** Label anchor (text-anchor: middle; y is the baseline). */
+  labelPos: { x: number; y: number };
+  /** CPU only: wordmark anchor (text-anchor: middle; y is the baseline). */
+  wordmarkPos?: { x: number; y: number };
+  /**
+   * Everything this station visibly occupies: wordmark (CPU), drawn art and
+   * label. Arrows attach to this rect so they never cross a label or wordmark.
+   */
+  occupied: TileRect;
+}
+
+/** Fit a `w × h` aspect ratio inside `box`, centered (SVG "xMidYMid meet"). */
+export function fitAspect(box: TileRect, aw: number, ah: number): TileRect {
+  const scale = Math.min(box.w / aw, box.h / ah);
+  const w = aw * scale;
+  const h = ah * scale;
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+
+/** Compute the drawn layout for one station. */
+export function layoutStation(s: StationDef): StationLayout {
+  const t = s.tile;
+  const top = s.id === 'cpu' ? WORDMARK_BAND : 0;
+  const artBox: TileRect = {
+    x: t.x + TILE_PAD,
+    y: t.y + TILE_PAD + top,
+    w: t.w - TILE_PAD * 2,
+    h: t.h - TILE_PAD * 2 - LABEL_BAND - top,
+  };
+  const a = ART_ASPECT[s.id];
+  const drawn = fitAspect(artBox, a.w, a.h);
+  const [x0, y0, x1, y1] = ART_CONTENT[s.id];
+  const k = drawn.w / a.w;
+  const content: TileRect = {
+    x: drawn.x + x0 * k,
+    y: drawn.y + y0 * k,
+    w: (x1 - x0) * k,
+    h: (y1 - y0) * k,
+  };
+  const cx = content.x + content.w / 2;
+  const bottom = content.y + content.h;
+  const labelPos = { x: cx, y: bottom + 30 };
+  const wordmarkPos = s.id === 'cpu' ? { x: cx, y: content.y - 18 } : undefined;
+  const occTop = s.id === 'cpu' ? content.y - WORDMARK_BAND : content.y;
+  const occupied: TileRect = {
+    x: content.x,
+    y: occTop,
+    w: content.w,
+    h: bottom + LABEL_BAND - occTop,
+  };
+  return { id: s.id, label: s.label, artBox, drawn, content, labelPos, wordmarkPos, occupied };
+}
+
+/** Drawn layouts for every station, in STATIONS order. */
+export const SCENE: readonly StationLayout[] = STATIONS.map(layoutStation);
+
+/** Look up a station's drawn layout by id. */
+export function sceneFor(id: StationId, scene = SCENE): StationLayout {
+  const found = scene.find((s) => s.id === id);
+  if (!found) throw new Error(`no scene layout for ${id}`);
+  return found;
+}
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface ArrowGeometry {
+  key: string;
+  from: StationId;
+  to: StationId;
+  /** Polyline points from the `from` end to the `to` end. */
+  points: Point[];
+  bidirectional: boolean;
+  dotted: boolean;
+}
+
+/**
+ * Route one connector between two occupied rects.
+ *
+ * The connector runs along whichever axis the two rects are more separated on.
+ * When the rects share enough span on the other axis, it is one straight line
+ * through the middle of that shared span, so it meets both machines head-on.
+ * Otherwise it is a three-segment "Z" that leaves and arrives perpendicular to
+ * each machine's facing edge.
+ */
+export function routeArrow(a: TileRect, b: TileRect): Point[] {
+  const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 };
+  const bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+  const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  const horizontal = gapX >= gapY;
+
+  if (horizontal) {
+    const dir = bc.x >= ac.x ? 1 : -1;
+    const ax = dir > 0 ? a.x + a.w + ARROW_GAP : a.x - ARROW_GAP;
+    const bx = dir > 0 ? b.x - ARROW_GAP : b.x + b.w + ARROW_GAP;
+    const lo = Math.max(a.y, b.y);
+    const hi = Math.min(a.y + a.h, b.y + b.h);
+    if (hi - lo >= MIN_SHARED_SPAN) {
+      const y = (lo + hi) / 2;
+      return [
+        { x: ax, y },
+        { x: bx, y },
+      ];
+    }
+    // Leave each machine at the point of its edge closest to the other one.
+    const ya = clamp(bc.y, a.y + edgeMargin(a.h), a.y + a.h - edgeMargin(a.h));
+    const yb = clamp(ac.y, b.y + edgeMargin(b.h), b.y + b.h - edgeMargin(b.h));
+    const midX = (ax + bx) / 2;
+    return [
+      { x: ax, y: ya },
+      { x: midX, y: ya },
+      { x: midX, y: yb },
+      { x: bx, y: yb },
+    ];
+  }
+
+  const dir = bc.y >= ac.y ? 1 : -1;
+  const ay = dir > 0 ? a.y + a.h + ARROW_GAP : a.y - ARROW_GAP;
+  const by = dir > 0 ? b.y - ARROW_GAP : b.y + b.h + ARROW_GAP;
+  const lo = Math.max(a.x, b.x);
+  const hi = Math.min(a.x + a.w, b.x + b.w);
+  if (hi - lo >= MIN_SHARED_SPAN) {
+    const x = (lo + hi) / 2;
+    return [
+      { x, y: ay },
+      { x, y: by },
+    ];
+  }
+  // Leave each machine at the point of its edge closest to the other one.
+  const xa = clamp(bc.x, a.x + edgeMargin(a.w), a.x + a.w - edgeMargin(a.w));
+  const xb = clamp(ac.x, b.x + edgeMargin(b.w), b.x + b.w - edgeMargin(b.w));
+  const midY = (ay + by) / 2;
+  return [
+    { x: xa, y: ay },
+    { x: xa, y: midY },
+    { x: xb, y: midY },
+    { x: xb, y: by },
+  ];
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(Math.max(v, lo), hi);
+}
+
+/** Keep connectors a little way in from a machine's corners. */
+function edgeMargin(size: number): number {
+  return Math.min(28, size / 4);
+}
+
+/** Resolve every FLOW_ARROWS connector to concrete geometry. */
+export function arrowGeometry(
+  scene: readonly StationLayout[] = SCENE,
+  arrows: readonly FlowArrow[] = FLOW_ARROWS,
+): ArrowGeometry[] {
+  return arrows.map((a) => ({
+    key: `${a.from}->${a.to}`,
+    from: a.from,
+    to: a.to,
+    points: routeArrow(sceneFor(a.from, scene).occupied, sceneFor(a.to, scene).occupied),
+    bidirectional: a.bidirectional,
+    dotted: a.dotted,
+  }));
+}
+
+/** SVG path data for a polyline with softly rounded corners. */
+export function roundedPath(points: Point[], radius = 22): string {
+  const f = (n: number) => Math.round(n * 100) / 100;
+  if (points.length === 0) return '';
+  const first = points[0]!;
+  let d = `M ${f(first.x)} ${f(first.y)}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = points[i - 1]!;
+    const cur = points[i]!;
+    const next = points[i + 1]!;
+    const inLen = Math.hypot(cur.x - prev.x, cur.y - prev.y);
+    const outLen = Math.hypot(next.x - cur.x, next.y - cur.y);
+    const r = Math.min(radius, inLen / 2, outLen / 2);
+    const p1 = {
+      x: cur.x - ((cur.x - prev.x) / (inLen || 1)) * r,
+      y: cur.y - ((cur.y - prev.y) / (inLen || 1)) * r,
+    };
+    const p2 = {
+      x: cur.x + ((next.x - cur.x) / (outLen || 1)) * r,
+      y: cur.y + ((next.y - cur.y) / (outLen || 1)) * r,
+    };
+    d += ` L ${f(p1.x)} ${f(p1.y)} Q ${f(cur.x)} ${f(cur.y)} ${f(p2.x)} ${f(p2.y)}`;
+  }
+  const last = points[points.length - 1]!;
+  d += ` L ${f(last.x)} ${f(last.y)}`;
+  return d;
+}
+
+// ── Camera ──────────────────────────────────────────────────────────────────
+
+export interface ViewBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * The Home_View frame: the region of the Room the home camera shows, centered
+ * on the CPU. Zoomed in like the original sketch, so the outer machines (card
+ * stack, tape storage) sit partly in frame and invite exploring.
+ */
+export const HOME_REGION: ViewBox = { x: 290, y: 140, w: 1300, h: 900 };
+
+/**
+ * Compute a viewBox with the SAME aspect ratio as the screen (so nothing is
+ * letterboxed) that fits `region` inside the visible area `avail` (in screen
+ * px, relative to the full screen `vw × vh`) and centers it there.
+ */
+export function frameRegion(
+  region: ViewBox,
+  vw: number,
+  vh: number,
+  avail: { x: number; y: number; w: number; h: number } = { x: 0, y: 0, w: vw, h: vh },
+): ViewBox {
+  const s = Math.max(region.w / avail.w, region.h / avail.h); // world px per screen px
+  const cx = region.x + region.w / 2;
+  const cy = region.y + region.h / 2;
+  const availCx = avail.x + avail.w / 2;
+  const availCy = avail.y + avail.h / 2;
+  return {
+    x: cx - availCx * s,
+    y: cy - availCy * s,
+    w: vw * s,
+    h: vh * s,
+  };
+}
+
+/** Focus framing: the station's occupied rect plus breathing room. */
+export function focusRegion(id: StationId, scene = SCENE): ViewBox {
+  const o = sceneFor(id, scene).occupied;
+  const padX = Math.max(o.w * 0.18, 40);
+  const padY = Math.max(o.h * 0.18, 40);
+  return { x: o.x - padX, y: o.y - padY, w: o.w + padX * 2, h: o.h + padY * 2 };
+}
+
+export function viewBoxString(v: ViewBox): string {
+  const f = (n: number) => Math.round(n * 100) / 100;
+  return `${f(v.x)} ${f(v.y)} ${f(v.w)} ${f(v.h)}`;
+}

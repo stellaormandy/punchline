@@ -1222,3 +1222,114 @@
     transition: none;
   }
 }
+
+/* ── Room: single-SVG scene (machines, labels, arrows) ───────────────── */
+.room__station {
+  cursor: pointer;
+  outline: none;
+}
+
+.room__hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 4;
+  transition: fill var(--duration-fast, 150ms) ease;
+}
+
+.room__station:hover .room__hit {
+  fill: rgba(29, 73, 167, 0.04);
+}
+
+.room__station.is-focused .room__hit {
+  fill: transparent;
+}
+
+.room__station:focus-visible .room__hit {
+  stroke: #1d49a7;
+}
+
+.room__art,
+.room__art-svg.station-illustration {
+  overflow: visible;
+}
+
+.room__art-svg.station-illustration {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.room__label {
+  font-family: inherit;
+  font-size: 22px;
+  font-weight: 700;
+  fill: #1c1c1e;
+  pointer-events: none;
+}
+
+.room__label--cpu {
+  font-size: 18px;
+  letter-spacing: 0.18em;
+  fill: #1d49a7;
+}
+
+.room__wordmark {
+  font-family: inherit;
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  fill: #1c1c1e;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ── Room: station info panel (outside the SVG) ─────────────────────── */
+.room__panel {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 16px;
+  width: clamp(360px, 38vw, 560px);
+  box-sizing: border-box;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 12px 40px rgba(28, 28, 30, 0.12), 0 0 0 1px rgba(28, 28, 30, 0.04);
+  z-index: 2;
+}
+
+.room--mobile .room__panel {
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  height: 58%;
+  border-radius: 24px 24px 0 0;
+}
+
+.room__panel-inner {
+  padding: 24px;
+}
+
+.room__panel-title {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #1c1c1e;
+}
+
+.room__panel-text {
+  margin: 0 0 20px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: #3c3c43;
+}
+
+.room__panel-soon {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #6c6c70;
+}

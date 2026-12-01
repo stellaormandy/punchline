@@ -139,12 +139,12 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'printer',
       label: 'Printer',
-      rect: { fx: 0.41, fy: 0.03, fw: 0.19, fh: 0.29 },
+      rect: { fx: 0.41, fy: 0.03, fw: 0.19, fh: 0.27 },
     },
     {
       id: 'cpu',
       label: 'CPU',
-      rect: { fx: 0.4, fy: 0.38, fw: 0.22, fh: 0.15 },
+      rect: { fx: 0.4, fy: 0.35, fw: 0.22, fh: 0.22 },
     },
     {
       id: 'cardOutput',
@@ -164,7 +164,7 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'keypunch',
       label: 'Keypunch',
-      rect: { fx: 0.4, fy: 0.55, fw: 0.19, fh: 0.33 },
+      rect: { fx: 0.4, fy: 0.6, fw: 0.19, fh: 0.3 },
     },
     {
       id: 'sorter',

@@ -15,6 +15,11 @@ export default defineConfig({
   fullyParallel: true,
   use: {
     baseURL: BASE_URL,
+    // Optional: point at an installed Chrome (e.g. PW_CHROME_PATH=/usr/bin/google-chrome)
+    // when Playwright's own browsers aren't downloaded.
+    ...(process.env.PW_CHROME_PATH
+      ? { launchOptions: { executablePath: process.env.PW_CHROME_PATH } }
+      : {}),
   },
   projects: [
     {
