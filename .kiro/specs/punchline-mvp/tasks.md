@@ -113,16 +113,16 @@ All code targets are TypeScript (design.md interfaces are TypeScript).
   - Ensure all tests pass via `vitest --run`, ask the user if questions arise. No UI work starts before this passes.
 
 - [ ] 10. Build core card UI components
-  - [ ] 10.1 Implement `Card.tsx`
+  - [x] 10.1 Implement `Card.tsx`
     - Props `card: Card`, `scale?`, `onHoleClick?`; renders the 80×12 grid with printed top-edge characters, cut corner, cream face; hole/column elements are focusable buttons for keyboard nav; alt text
     - _Requirements: 1.7, 5.5, 7.5_
-  - [ ] 10.2 Implement `Keypunch.tsx`
+  - [x] 10.2 Implement `Keypunch.tsx`
     - Props `cards: Card[]`, `animating: boolean`; drives hole-by-hole keypunch cadence animation (spring-based) over `Card`; skips animation when `prefers-reduced-motion` (matchMedia)
     - _Requirements: 1.2, 1.8, 7.13_
   - [ ] 10.3 Implement `Reader.tsx` + `TapeReels.tsx`
     - Column-by-column read-out animation with typing characters and spinning tape reels; `onDone` callback; reduced-motion path renders the full message immediately with static reels
     - _Requirements: 4.5, 4.7_
-  - [ ] 10.4 Implement `HoleTooltip.tsx` + `BottomSheet.tsx`
+  - [x] 10.4 Implement `HoleTooltip.tsx` + `BottomSheet.tsx`
     - Tooltip shows row + column explanation ("Row 12 + Row 1 = A") sourced from `hollerith.ts` (never duplicated); BottomSheet is a slide-up sheet host for tooltips and the share panel, keyboard-dismissible
     - _Requirements: 5.1, 5.2, 5.4, 5.5, 7.12_
 
@@ -130,7 +130,7 @@ All code targets are TypeScript (design.md interfaces are TypeScript).
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 12. Build pages
-  - [ ] 12.1 Implement Compose page (`src/pages/Compose.tsx`)
+  - [x] 12.1 Implement Compose page (`src/pages/Compose.tsx`)
     - `ComposeState` per design (rawInput, sanitised, cards, isAnimating, shareOpen); live card preview + card count; 720-char limit message; lowercase→uppercase teaching notice; dropped-characters notice; punch animation trigger; share panel in BottomSheet: preview with alt text, download with sensible filename, Web Share API with download fallback
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 3.5, 3.6, 3.7_
   - [ ] 12.2 Implement Decode page (`src/pages/Decode.tsx`)

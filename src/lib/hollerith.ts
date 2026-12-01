@@ -154,6 +154,25 @@ export function decodeCol(punches: ColumnPunches): string | null {
   return DECODE_TABLE.get(punchKey(punches)) ?? null;
 }
 
+// ── Explanations (used by Learn/tooltip UI) ────────────────────────────────
+
+/**
+ * Human explanation of a column's punches, e.g. "Row 12 + Row 1 = A".
+ * Returns null for unrecognised patterns; blank → "No holes — a space".
+ */
+export function explainCol(punches: ColumnPunches): string | null {
+  const ch = decodeCol(punches);
+  if (ch === null) return null;
+  if (punches.size === 0) return 'No holes — a space';
+  // Sort rows in physical top-to-bottom order: 12, 11, 0, 1, 2, …, 9
+  const ROW_DISPLAY_ORDER: Row[] = [12, 11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const rows = Array.from(punches).sort(
+    (a, b) => ROW_DISPLAY_ORDER.indexOf(a) - ROW_DISPLAY_ORDER.indexOf(b),
+  );
+  const rowList = rows.map((r) => `Row ${r}`).join(' + ');
+  return `${rowList} = ${ch === ' ' ? 'space' : ch}`;
+}
+
 // ── Sanitiser ──────────────────────────────────────────────────────────────
 
 export interface SanitiseResult {
