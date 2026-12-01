@@ -25,6 +25,9 @@ This experience always uses a light theme and ignores the operating system dark-
 - **Saved_Deck**: A Deck persisted in browser localStorage, including its message, cards, creation timestamp, and Deck_Origin.
 - **Deck_Origin**: The recorded source of a Saved_Deck, having the value "created" when the Deck was punched by the user at the Keypunch_Station or the value "received" when the Deck was decoded from a friend's image at the Card_Reader_Station.
 - **Saved_Decks_Store**: The browser localStorage collection that holds all Saved_Decks, including both "created" and "received" Decks, and is the single shared source of Saved_Decks for the Card_Stack_Station and the Tape_Drives_Station.
+- **Home_View**: The default Room view that fits the Room's full bounding box within the viewport at a computed fit-to-viewport scale and is centered on the "punchline" title, so that most of every Station is visible at once.
+- **Snap_Target**: The settled view position chosen when a pan drag ends, selected by a pure function of the current pan offset and the Station layout, whose value is either the centering offset of exactly one Station or the Home_View offset, and which always lies within the Room bounds.
+- **Back_To_Room_Control**: A visually hidden control, available to keyboard and screen-reader users, that returns the view to the Home_View.
 - **Mini_Map**: A small on-screen overview and "jump to" menu that lets the user navigate directly to any Station.
 - **Reduced_Motion_Mode**: The state in which the browser reports the `prefers-reduced-motion: reduce` preference.
 - **System**: The Punchline Room feature as a whole.
@@ -41,16 +44,23 @@ This experience always uses a light theme and ignores the operating system dark-
 #### Acceptance Criteria
 
 1. THE System SHALL render all Stations on a single pannable Room canvas.
-2. WHEN the Room first loads, THE System SHALL center the view on the "punchline" title.
-3. WHILE the Room is centered on the "punchline" title, THE System SHALL display directional arrow hints pointing toward each Station.
-4. WHEN the user drags on the Room with a mouse, THE System SHALL pan the view to follow the pointer.
-5. WHEN the user drags on the Room with touch, THE System SHALL pan the view to follow the touch point.
-6. WHEN the user releases a pan drag and Reduced_Motion_Mode is not active, THE System SHALL continue panning with gentle inertia that decelerates to a stop.
-7. WHILE Reduced_Motion_Mode is active, THE System SHALL pan without inertia and stop immediately when the drag is released.
-8. THE System SHALL constrain the pan position to the bounds of the Room so that the view cannot move into empty space beyond the outermost Stations.
-9. WHEN the user drags the view past the Room bounds, THE System SHALL apply increasing resistance that reduces pan movement the farther the view is dragged beyond the bounds.
-10. WHEN the user releases a drag that moved the view past the Room bounds and Reduced_Motion_Mode is not active, THE System SHALL spring the view back to the nearest in-bounds position.
-11. WHEN the user releases a drag that moved the view past the Room bounds and Reduced_Motion_Mode is active, THE System SHALL snap the view to the nearest in-bounds position without a spring animation.
+2. THE System SHALL lay out the Stations compactly so that the Room's overall bounding box extends no more than 2.5 times the viewport width and no more than 2.5 times the viewport height.
+3. THE System SHALL place the Tape_Drives_Station at the left, the Printer_Station at the top-middle, the Card_Stack_Station at the top-right, the Card_Reader_Station at the right, the Keypunch_Station at the bottom-right, the Sorter_Station at the bottom-middle, and the "punchline" title at the center of the Room.
+4. THE System SHALL render each Station illustration so that it occupies at least one third of the viewport's smaller dimension at the Home_View scale.
+5. WHEN the Room first loads, THE System SHALL display the Home_View by computing a scale that fits the Room's full bounding box within the viewport and centering the view on the "punchline" title.
+6. WHILE the Room is at the Home_View, THE System SHALL display directional arrow hints pointing toward each Station.
+7. WHEN the user drags on the Room with a mouse, THE System SHALL pan the view to follow the pointer.
+8. WHEN the user drags on the Room with touch, THE System SHALL pan the view to follow the touch point.
+9. WHEN a pan drag ends, THE System SHALL settle the view on the Snap_Target so that the nearest Station is centered in the viewport or, when the Home_View offset is the nearest, on the Home_View.
+10. WHEN a pan drag ends, THE System SHALL settle the view on exactly one of a Station-centered offset or the Home_View offset, and SHALL NOT rest at any position between those offsets or outside the Room bounds.
+11. WHEN a pan drag ends and Reduced_Motion_Mode is not active, THE System SHALL animate the view to the Snap_Target.
+12. WHEN a pan drag ends and Reduced_Motion_Mode is active, THE System SHALL move the view to the Snap_Target instantly without inertia or animation.
+13. THE System SHALL constrain the pan position to the bounds of the Room so that the view cannot move into empty space beyond the outermost Stations.
+14. WHEN the user drags the view past the Room bounds, THE System SHALL apply increasing resistance that reduces pan movement the farther the view is dragged beyond the bounds.
+15. THE System SHALL compute the Snap_Target as a pure function of the current pan offset and the Station layout, and THE Snap_Target SHALL always equal either a Station's centering offset or the Home_View offset.
+16. THE System SHALL constrain the Snap_Target to lie within the Room bounds.
+17. WHEN the user clicks or taps a blank part of the Room that is neither a Station illustration nor a Station control AND the pointer moved less than 5 pixels between pointer-down and pointer-up, THE System SHALL return the view to the Home_View.
+18. WHEN the pointer moves 5 pixels or more between pointer-down and pointer-up on a blank part of the Room, THE System SHALL treat the interaction as a pan drag rather than a click.
 
 ### Requirement 2: Station zoom and controls
 
@@ -59,11 +69,12 @@ This experience always uses a light theme and ignores the operating system dark-
 #### Acceptance Criteria
 
 1. WHEN the user taps a Station, THE System SHALL zoom the view to that Station and open its controls.
-2. WHEN a Station's controls are open, THE System SHALL display a back control that returns the view to the Room.
-3. WHEN the user activates the back control, THE System SHALL zoom out to the Room view.
-4. WHILE Reduced_Motion_Mode is active, THE System SHALL switch between the Room view and a Station view without a zoom animation.
-5. THE System SHALL display at each Station a short "How it really worked" note describing the real 1960s machine in plain language.
-6. THE System SHALL exclude third-party trademarks and company names from every "How it really worked" note.
+2. THE System SHALL provide the Back_To_Room_Control as a visually hidden control available to keyboard and screen-reader users.
+3. WHEN the user activates the Back_To_Room_Control, THE System SHALL return the view to the Home_View.
+4. WHEN the user presses the Escape key, THE System SHALL return the view to the Home_View.
+5. WHILE Reduced_Motion_Mode is active, THE System SHALL switch between the Room view and a Station view without a zoom animation.
+6. THE System SHALL display at each Station a short "How it really worked" note describing the real 1960s machine in plain language.
+7. THE System SHALL exclude third-party trademarks and company names from every "How it really worked" note.
 
 ### Requirement 3: Mini-map and jump-to menu
 
@@ -95,6 +106,7 @@ This experience always uses a light theme and ignores the operating system dark-
 2. WHILE the operating system requests a dark color scheme, THE System SHALL continue to render the Room using the light theme.
 3. THE System SHALL render the Room background as a white surface with a subtle dot-grid pattern.
 4. THE System SHALL render Stations as flat, minimal machine illustrations with rounded shapes and soft shadows.
+5. THE System SHALL render each Station illustration as the visual hero of its area so that each machine dominates its region of the Room rather than appearing as a small icon.
 
 ### Requirement 6: Keypunch station (compose and punch)
 

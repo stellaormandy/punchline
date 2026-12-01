@@ -15,8 +15,12 @@ the requested build order:
    (`savedDecks.ts` pure logic + fast-check property tests, `useDeckStore`,
    localStorage persistence with version tag and corrupt/quota fallback), and the Card
    stack station (browse/flip, select, delete, send, origin indicator).
-3. Card reader station: a newly built decode UI over the existing `decodeImage.ts`.
-4. Tape drives station, Printer station, and Sorter station.
+3. Room layout & interaction redesign: a compact station layout, a fit-to-viewport
+   Home_View, scale-aware pan bounds, and snap-on-release (magnetic snap to a station
+   or home), replacing the earlier inertia-glide/spring-back model and the visible
+   recenter button; this runs before the card reader station.
+4. Card reader station: a newly built decode UI over the existing `decodeImage.ts`.
+5. Tape drives station, Printer station, and Sorter station.
 
 The two `Card.tsx` display bug fixes are scheduled with the foundational work: the
 printed-text offset fix early, and the full-card-visibility fix with the Room layout.
@@ -178,55 +182,102 @@ full existing suite.
     - Assert `navigator.canShare` true → `share` called with a file; false → download path (8.5, 8.6); and a stack mixing `'created'` and `'received'` decks renders both with the matching origin badge/label (distinct icon + text, not color-only) (8.1, 8.8)
     - _Requirements: 8.1, 8.5, 8.6, 8.8_
 
-- [~] 14. Build the Card reader station decode flow (upload, drag-drop, decode)
+- [x] 14. Room layout & interaction redesign (compact layout, fit-to-viewport Home_View, snap-on-release)
+  - [x] 14.1 Compact the station layout in src/lib/stations.ts
+    - Shrink `SPREAD_X` / `SPREAD_Y` so the station ring is packed closely and the Room's overall bounding box stays compact (no more than ~2.5× the viewport on each axis), while keeping the same direction assignments (tape=left, printer=up, stack=top-right, reader=right, keypunch=bottom-right, sorter=down) and the "punchline" title at the layout center
+    - Keep `layoutExtent` and `nextStationInDir` behavior unchanged (the compaction only changes absolute spacing, not relative directions)
+    - _Requirements: 1.2, 1.3, 1.4, 5.5_
+
+  - [x] 14.2 Extend src/lib/pan.ts with scale-aware bounds, fit scale, and the magnetic snap selector
+    - Add the `Viewport` type and `ViewTarget` type (`{ offset, scale, focusedId }`) matching the design signatures
+    - Implement `boundsAt(extent, scale)` returning the negated, scaled layout extent as scale-aware `PanBounds`
+    - Implement `fitScale(extent, viewport, margin, maxScale?)` that returns a positive finite scale (default `maxScale` 1) at which the extent grown by `margin` fits inside the viewport on both axes (Home_View fit-to-viewport scale)
+    - Implement `snapTarget(args)` that maps the current view-center (from `offset`/`scale`) to the nearest station center or, within `homeThreshold` of `titlePos`, to the Home_View, always returning a station-centered transform at `focusScale` or the Home_View transform at `homeScale`, with its `offset` produced through `boundsAt(extent, scale)` + `nearestInBounds` so it is always within bounds; pure and deterministic
+    - Keep `clampOffset`, `isWithinBounds`, and `nearestInBounds` unchanged; keep this module pure with no React or DOM imports
+    - _Requirements: 1.5, 1.9, 1.10, 1.11, 1.12, 1.15, 1.16_
+
+  - [x]* 14.3 Write property test that snapTarget lands on a station-or-home within bounds (pan.test.ts)
+    - **Property 10: Snap always lands on a station-or-home within bounds**
+    - **Validates: Requirements 1.12, 1.15, 1.16**
+    - fast-check, ≥100 runs; arbitrary offsets/scales in the configured ranges, compact station layouts, and home/focus scales; assert the returned `focusedId` is `null` or a valid station id, and the returned `offset` lies within `boundsAt(extent, target.scale)`; assert determinism for identical inputs
+    - Tag with `// Feature: punchline-room, Property 10`
+
+  - [x]* 14.4 Write property test that fitScale fits the extent within the viewport (pan.test.ts)
+    - **Property 11: Fit scale fits the extent within the viewport**
+    - **Validates: Requirements 1.5**
+    - fast-check, ≥100 runs; arbitrary non-empty extents, positive viewports, and margins ≥ 0; assert the result is positive and ≤ `maxScale` (default 1) and that the extent grown by `margin` and scaled by the result fits within the viewport on both axes (up to floating-point tolerance)
+    - Tag with `// Feature: punchline-room, Property 11`
+
+  - [x] 14.5 Rework usePan to snap-on-release using the new pan helpers
+    - Replace the inertia-glide + spring-back-to-nearest-in-bounds model with snap-on-release: on pointer release compute `snapTarget(...)` and ease the view (offset + scale) to it with a spring when motion is allowed, or set it instantly under reduced motion (still landing on a `snapTarget`)
+    - Make `panTo(target, scale?)` able to change scale as well as offset, and keep the drag-time elastic clamp against `boundsAt(extent, currentScale)`
+    - Expose the resolved focus to the Room (e.g. an `onSnap(focusedId)` callback and/or returned `focusedId`) and remove the old velocity sampling / inertia loop; keep all pan math in `src/lib/pan.ts`
+    - _Requirements: 1.5, 1.9, 1.10, 1.11, 1.12, 14.6_
+
+  - [x] 14.6 Rework Room.tsx for the compact Home_View and snap-on-release interactions
+    - Compute `Home_View` as the fit-to-viewport scale (`fitScale(layoutExtent, viewport, stationHalfSize)`) with the offset centered on the "punchline" title, and use it as the initial and home transform
+    - Remove the visible "Back to centre"/recenter button; add blank-canvas click-to-home with a <5px pointer-move threshold (so a drag of ≥5px is treated as a pan and never recenters), add Escape-to-home, and add a visually hidden "Back to room" button for keyboard/screen-reader users
+    - Keep opening a station (zoom to focus via `snapTarget`/`panTo` at `focusScale`), the mini-map jump, arrow-key panning, and reduced-motion behavior working
+    - Ensure the larger station illustrations and panels render correctly at the compact layout (each machine occupies at least a third of the viewport's smaller dimension at the Home_View scale, with most of every station visible at once)
+    - _Requirements: 1.2, 1.3, 1.4, 1.5, 1.6, 1.9, 1.17, 1.18, 2.2, 2.3, 2.4, 3.1, 4.1, 5.5, 14.3, 14.6_
+
+  - [x]* 14.7 Update example tests for the compact Home_View and snap-on-release interactions (Room.test.tsx)
+    - Assert the Home_View applies the fit-to-viewport scale so the room fits the viewport (1.5); a blank-space click with pointer move <5px returns to Home while a drag ≥5px does not (1.17, 1.18); Escape returns to Home (2.4); the visually hidden "Back to room" control exists and returns to Home (2.2, 2.3); opening a station still zooms to and mounts that station panel (2.1)
+    - _Requirements: 1.5, 1.17, 1.18, 2.2, 2.3, 2.4_
+
+  - [x] 14.8 Checkpoint - layout & interaction redesign
+    - Run the full test suite plus `tsc` and the production build, and confirm no regressions before continuing to the card reader station. Ensure all tests pass, ask the user if questions arise.
+
+- [~] 15. Build the Card reader station decode flow (upload, drag-drop, decode)
   - Create `src/components/stations/CardReaderStation.tsx` with a `DecodeState` machine (`idle` → `decoding` → `revealing`/`done`, or `error`), a file input control, and a drag-and-drop target that both feed one file to the existing `decodeImageFile(blob)` from `decodeImage.ts` (no change to that library), with a no-trademark "How it really worked" note
   - While decoding, show the `ReaderSvg` illustration with `TapeReelsSvg` spinning when motion is allowed and static under reduced motion
   - On success, reveal decoded characters one column at a time when motion is allowed (component-level animation driven by a character index; `src/lib` untouched) and show the full message at once under reduced motion
   - Map decode results to warnings: thrown unreadable image → error banner (7.9); `missing-card` warning → incomplete-deck banner (7.10); `unreadable-col`/`out-of-order` → per-card "card N looks corrupt" banner (7.11)
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 15.3, 15.8_
 
-- [ ] 15. Wire Then vs Now view and Save-to-stack (received) into the Card reader station
-  - [~] 15.1 Implement Then vs Now view, decoded-message lift, and Save-to-stack
+- [ ] 16. Wire Then vs Now view and Save-to-stack (received) into the Card reader station
+  - [~] 16.1 Implement Then vs Now view, decoded-message lift, and Save-to-stack
     - On a successful decode, render the Then_Vs_Now_View from the existing `thenVsNow(message)` in `thenVsNowContent.ts` (no change to that content)
     - Lift the decoded message to Room-level state so the Printer station can show it
     - In the `done` state only (not on error), show a "Save to stack" control that calls `store.addReceivedDeck(message)` once (guard against duplicate saves), prepending the decoded deck onto the stack and persisting it with `origin` `'received'`
     - _Requirements: 7.12, 7.13, 7.14, 7.15_
 
-  - [ ]* 15.2 Write example tests for the Card reader decode UI
+  - [ ]* 16.2 Write example tests for the Card reader decode UI
     - With a mocked `decodeImageFile`: success shows the message and then-vs-now panel and feeds the printer; a thrown error shows the unreadable banner; `missing-card`/`unreadable-col` warnings show the right banner; the "Save to stack" control appears only in `done` and calls `store.addReceivedDeck(message)` once
     - _Requirements: 7.9, 7.10, 7.11, 7.12, 7.13, 7.14, 7.15_
 
-- [~] 16. Checkpoint - core loop (keypunch, stack, reader)
+- [~] 17. Checkpoint - core loop (keypunch, stack, reader)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [~] 17. Build the Tape drives station
+- [~] 18. Build the Tape drives station
   - Create `src/components/stations/TapeDrivesStation.tsx`: an inline-SVG cabinet with two reels that reads/writes the same shared store, with a no-trademark "How it really worked" note
   - Watch `store.lastSavedAt` and `store.lastLoadedAt`; animate the two reels spinning on a change when motion is allowed, and render a no-op visual under reduced motion
   - _Requirements: 9.1, 9.2, 9.3, 9.4_
 
-- [~] 18. Build the Printer station
+- [~] 19. Build the Printer station
   - Create `src/components/stations/PrinterStation.tsx` that shows the most recent decoded message (from Room-level state set by the Card reader station) on a paper strip
   - Reveal the message one line at a time (Framer Motion stagger) when motion is allowed, and show it all at once under reduced motion
   - _Requirements: 10.1, 10.2, 10.3_
 
-- [~] 19. Build the Sorter station
+- [~] 20. Build the Sorter station
   - Create `src/components/stations/SorterStation.tsx`: a segmented control for `newest | oldest | az | length` that calls `store.sortDecks(key)`, with a no-trademark "How it really worked" note
   - Animate cards "flying into bins" before the stack settles into the new order when motion is allowed, and apply the ordering with no animation under reduced motion
   - Ensure the Card stack reflects the new order and that `'received'` decks are ordered together with `'created'` decks under the same criterion
   - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8_
 
-- [~] 20. Verify no regressions against the existing test suite
+- [~] 21. Verify no regressions against the existing test suite
   - Run the full existing suite (`hollerith`, `deck`, `geometry`, `render`, `decodeImage`, `imageRoundTrip`, `thenVsNowContent`, `explainCol`, `setup`) with `vitest --run` and confirm it passes unmodified, preserving the Hollerith encoding (80 columns, 12 rows), the shared deck image format (geometry + corner fiducials), and image round-trip behavior
   - Do not edit any existing test; this task only runs them and confirms the new/bug-fix code is additive
   - _Requirements: 15.4, 15.5, 15.6_
 
-- [~] 21. Final checkpoint - full experience
+- [~] 22. Final checkpoint - full experience
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP; all are property-based or example/integration tests.
-- Property-based test sub-tasks (3.2, 3.3, 9.2–9.8) use fast-check at ≥100 runs, live under `tests/` mirroring `src/lib`, and each references a specific design property and the requirements clause it validates.
+- Property-based test sub-tasks (3.2, 3.3, 9.2–9.8, 14.3, 14.4) use fast-check at ≥100 runs, live under `tests/` mirroring `src/lib`, and each references a specific design property and the requirements clause it validates.
+- Task 14 is the layout & interaction redesign (compact layout, fit-to-viewport Home_View, snap-on-release). It was inserted before the card reader station; the previous tasks 14–21 are now 15–22. Properties 10 and 11 cover the new `snapTarget` and `fitScale` logic.
 - Pure logic stays in `src/lib` (`pan.ts`, `savedDecks.ts`) with no React; animations live in components only.
 - The encoding, deck model, geometry, `render.ts`, and `decodeImage.ts` behavior, the shared image format, and the existing test suite are not changed; task 20 confirms non-regression.
 - The printed-text bug fix (task 2) is scheduled early alongside foundational work; the full-card-visibility fix is folded into the Room layout (task 5); task 8 removes the old tab-bar navigation.
@@ -245,13 +296,19 @@ full existing suite.
     { "id": 6, "tasks": ["8"] },
     { "id": 7, "tasks": ["11"] },
     { "id": 8, "tasks": ["12", "13.1"] },
-    { "id": 9, "tasks": ["13.2", "14"] },
-    { "id": 10, "tasks": ["15.1"] },
-    { "id": 11, "tasks": ["15.2"] },
-    { "id": 12, "tasks": ["16"] },
-    { "id": 13, "tasks": ["17", "18", "19"] },
-    { "id": 14, "tasks": ["20"] },
-    { "id": 15, "tasks": ["21"] }
+    { "id": 9, "tasks": ["13.2", "14.1"] },
+    { "id": 10, "tasks": ["14.2"] },
+    { "id": 11, "tasks": ["14.3", "14.4", "14.5"] },
+    { "id": 12, "tasks": ["14.6"] },
+    { "id": 13, "tasks": ["14.7"] },
+    { "id": 14, "tasks": ["14.8"] },
+    { "id": 15, "tasks": ["15"] },
+    { "id": 16, "tasks": ["16.1"] },
+    { "id": 17, "tasks": ["16.2"] },
+    { "id": 18, "tasks": ["17"] },
+    { "id": 19, "tasks": ["18", "19", "20"] },
+    { "id": 20, "tasks": ["21"] },
+    { "id": 21, "tasks": ["22"] }
   ]
 }
 ```

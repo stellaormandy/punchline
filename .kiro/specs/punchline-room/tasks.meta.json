@@ -470,6 +470,129 @@
         "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
         "timestamp": 1796100385787
       }
+    ],
+    "14.1 Compact the station layout in src/lib/stations.ts": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101546754
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101550236
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101612645
+      }
+    ],
+    "14.2 Extend src/lib/pan.ts with scale-aware bounds, fit scale, and the magnetic snap selector": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101546800
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101615452
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101753445
+      }
+    ],
+    "14.5 Rework usePan to snap-on-release using the new pan helpers": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101546839
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101756648
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102030229
+      }
+    ],
+    "14.6 Rework Room.tsx for the compact Home_View and snap-on-release interactions": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101546896
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102033441
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102370562
+      }
+    ],
+    "14.8 Checkpoint - layout & interaction redesign": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101546929
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102735399
+      }
+    ],
+    "14.3 Write property test that snapTarget lands on a station-or-home within bounds (pan.test.ts)": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101757673
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102028437
+      }
+    ],
+    "14.4 Write property test that fitScale fits the extent within the viewport (pan.test.ts)": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796101758601
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102029443
+      }
+    ],
+    "14.7 Update example tests for the compact Home_View and snap-on-release interactions (Room.test.tsx)": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102374424
+      },
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102712478
+      }
+    ],
+    "14. Room layout & interaction redesign (compact layout, fit-to-viewport Home_View, snap-on-release)": [
+      {
+        "executionId": "cc8ebe71-f14b-4e64-a764-821726649b37",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796102735456
+      }
     ]
   }
 }

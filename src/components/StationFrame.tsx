@@ -72,15 +72,22 @@ export function StationFrame({
           id={panelId}
           aria-label={def.label}
         >
+          {/*
+            The Back_To_Room_Control is VISUALLY HIDDEN (`.visually-hidden`): it
+            stays in the accessibility tree and is reachable by keyboard and
+            screen readers (it is the first focusable thing in the panel), while
+            pointer users return to the Home_View via a blank-canvas click or
+            Escape (Requirements 2.2, 2.3). There is no visible recenter button.
+          */}
+          <button
+            type="button"
+            className="station-panel__back visually-hidden"
+            onClick={onBack}
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+            <span>Back to room</span>
+          </button>
           <header className="station-panel__bar">
-            <button
-              type="button"
-              className="station-panel__back"
-              onClick={onBack}
-            >
-              <ArrowLeft size={18} aria-hidden="true" />
-              <span>Back</span>
-            </button>
             <h2 className="station-panel__title">{def.label}</h2>
           </header>
 

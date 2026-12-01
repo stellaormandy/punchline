@@ -1,95 +1,121 @@
 /**
- * usePan.ts — React pan controller for the Room canvas.
+ * usePan.ts — React pan controller for the Room canvas (snap-on-release).
  *
  * Holds the live pan `offset` and zoom `scale` as React state and wires unified
- * Pointer Events for drag panning that works for mouse and touch alike. On
- * release it runs a `requestAnimationFrame` inertia loop (velocity decays by a
- * per-frame friction factor) and, when the view is out of bounds, a spring that
- * pulls back to the nearest in-bounds position. Under reduced motion both loops
- * are skipped and the offset snaps straight to `nearestInBounds`.
+ * Pointer Events for drag panning that works for mouse and touch alike. While a
+ * drag is active the world is panned with an elastic rubber-band clamp against
+ * the *scale-aware* room bounds (`boundsAt(extent, currentScale)`). On release
+ * the hook asks the pure `snapTarget(...)` selector for the settled view — a
+ * station centered at `focusScale`, or the Home_View centered on the title at
+ * `homeScale` — and eases both offset AND scale to it. When motion is allowed
+ * the ease is a per-frame spring; under reduced motion the view is set to the
+ * target instantly. Either way the view always settles on a `snapTarget`: there
+ * is no free inertia glide and no rest-wherever-the-drag-ended behavior.
  *
- * All pan math (clamp, elastic rubber-band, bounds projection) lives in
- * `src/lib/pan.ts`; this hook only owns React state, the pointer wiring, and the
- * rAF animation loop, keeping animation out of `src/lib` per the design.
+ * All pan math (scale-aware bounds, elastic rubber-band, fit scale, magnetic
+ * snap selection) lives in `src/lib/pan.ts`; this hook only owns React state,
+ * the pointer wiring, and the `requestAnimationFrame` easing loop, keeping
+ * animation out of `src/lib` per the design.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent, HTMLAttributes } from 'react';
 import {
+  boundsAt,
   clampOffset,
-  isWithinBounds,
   nearestInBounds,
+  snapTarget,
   type Offset,
-  type PanBounds,
+  type Viewport,
+  type ViewTarget,
 } from '../lib/pan.js';
+import type { LayoutExtent, StationDef, StationId } from '../lib/stations.js';
 
 /** Elastic rubber-band limit (px) applied while actively dragging past a bound. */
 const DRAG_ELASTIC = 120;
-/** Per-frame velocity decay for the inertia glide (unitless, 0 < f < 1). */
-const FRICTION = 0.92;
-/** Inertia stops once speed drops below this (px per frame). */
-const MIN_VELOCITY = 0.05;
-/** Spring stiffness pulling an out-of-bounds offset back in-bounds (per frame). */
-const SPRING_STIFFNESS = 0.18;
-/** Spring settles once it is within this distance of the target (px). */
-const SPRING_EPSILON = 0.5;
+/** Per-frame fraction of the remaining distance the easing spring closes. */
+const EASE_STIFFNESS = 0.18;
+/** The ease settles once offset and scale are within these of the target. */
+const EASE_OFFSET_EPSILON = 0.5;
+const EASE_SCALE_EPSILON = 0.001;
 /** Fixed pan step (world px) for a single arrow-key nudge. */
 const NUDGE_STEP = 120;
-/** How long a recorded pointer sample stays relevant for velocity (ms). */
-const VELOCITY_WINDOW_MS = 100;
 
-/** A timestamped pointer position used to estimate release velocity. */
-interface PointerSample {
-  t: number;
-  x: number;
-  y: number;
+/**
+ * Everything `usePan` needs to compute the settled view on release. The hook
+ * holds no layout knowledge itself; the Room passes the compact layout, the
+ * home/focus scales, the viewport, and the snap threshold in. `onSnap` reports
+ * which station (or home, `null`) the view settled on so the Room can mount or
+ * unmount the focused panel.
+ */
+export interface UsePanConfig {
+  /** The stations to snap to, from the single layout constant. */
+  stations: readonly StationDef[];
+  /** World position of the centered "punchline" title. */
+  titlePos: Offset;
+  /** Axis-aligned world bounding box of the layout. */
+  extent: LayoutExtent;
+  /** Current Room viewport size in screen px. */
+  viewport: Viewport;
+  /** Fit-to-viewport scale for the Home_View (typically ≤ 1). */
+  homeScale: number;
+  /** Larger scale used when a station is focused. */
+  focusScale: number;
+  /** World-px radius around the title that snaps to Home instead of a station. */
+  homeThreshold: number;
+  /** When true, easing is skipped and the view is set to the target instantly. */
+  reducedMotion: boolean;
+  /** Called after a release (or nudge) settles, with the resolved focus. */
+  onSnap(focusedId: StationId | null): void;
 }
 
 export interface UsePanResult {
   /** Current translate applied to the world element, in world px. */
   offset: Offset;
-  /** Current zoom. 1 in overview; station zoom raises it via {@link panTo}. */
+  /** Current zoom: `homeScale` at home, `focusScale` when a station is focused. */
   scale: number;
   /** Pointer handlers to spread onto the pannable element. */
   bind: HTMLAttributes<HTMLElement>;
-  /** Ease the view to a target offset (and optional scale): mini-map / focus. */
+  /** Ease the view to a target offset and optional scale: mini-map / focus. */
   panTo(target: Offset, scale?: number): void;
-  /** Pan one fixed step in a compass direction: arrow-key navigation. */
+  /** Pan one fixed step in a compass direction, then settle on the snapTarget. */
   nudge(dir: 'left' | 'right' | 'up' | 'down'): void;
 }
 
 /**
  * Pan controller hook.
  *
- * @param bounds        the in-bounds range the offset may rest within.
- * @param reducedMotion when true, inertia and spring loops are skipped and the
- *                      offset snaps directly to the clamped target.
+ * @param config layout, scales, viewport, reduced-motion flag, and the
+ *               `onSnap` callback used to report the settled focus.
  */
-export function usePan(bounds: PanBounds, reducedMotion: boolean): UsePanResult {
-  const [offset, setOffset] = useState<Offset>(() => nearestInBounds({ x: 0, y: 0 }, bounds));
-  const [scale, setScale] = useState(1);
+export function usePan(config: UsePanConfig): UsePanResult {
+  // Initial view is the Home_View: title centered at the home (fit) scale.
+  const [offset, setOffset] = useState<Offset>(() => ({
+    x: -config.titlePos.x * config.homeScale,
+    y: -config.titlePos.y * config.homeScale,
+  }));
+  const [scale, setScale] = useState<number>(() => config.homeScale);
 
   // Live refs so the rAF loop and pointer handlers read current values without
-  // re-subscribing. `offsetRef` mirrors the rendered offset every commit.
+  // re-subscribing. `offsetRef`/`scaleRef` mirror the rendered values.
   const offsetRef = useRef(offset);
-  const boundsRef = useRef(bounds);
-  const reducedMotionRef = useRef(reducedMotion);
+  const scaleRef = useRef(scale);
+  const configRef = useRef(config);
 
   const draggingRef = useRef(false);
   const dragStartPointerRef = useRef<Offset>({ x: 0, y: 0 });
   const dragStartOffsetRef = useRef<Offset>({ x: 0, y: 0 });
-  const samplesRef = useRef<PointerSample[]>([]);
   const rafRef = useRef<number | null>(null);
 
   useEffect(() => {
     offsetRef.current = offset;
   }, [offset]);
   useEffect(() => {
-    boundsRef.current = bounds;
-  }, [bounds]);
+    scaleRef.current = scale;
+  }, [scale]);
   useEffect(() => {
-    reducedMotionRef.current = reducedMotion;
-  }, [reducedMotion]);
+    configRef.current = config;
+  }, [config]);
 
   const cancelAnim = useCallback(() => {
     if (rafRef.current !== null) {
@@ -98,109 +124,95 @@ export function usePan(bounds: PanBounds, reducedMotion: boolean): UsePanResult 
     }
   }, []);
 
-  // Commit an offset to state and keep the ref in sync for the running loop.
-  const commitOffset = useCallback((o: Offset) => {
+  // Commit offset/scale to state and keep the refs in sync for the running loop.
+  const commit = useCallback((o: Offset, s: number) => {
     offsetRef.current = o;
+    scaleRef.current = s;
     setOffset(o);
+    setScale(s);
   }, []);
 
-  // ----- Animation: inertia glide, then spring-back when out of bounds. -----
+  // ----- Easing: spring offset + scale to a settled transform. -----
 
-  const startInertia = useCallback(
-    (velocity: Offset) => {
+  /**
+   * Ease the view to `target` offset/scale. When motion is allowed each frame
+   * closes a fixed fraction of the remaining offset and scale distance until
+   * within epsilon; under reduced motion the view jumps straight to the target.
+   * `onDone` runs once the view has arrived (both motion paths), so callers can
+   * report the resolved focus after the view has actually settled.
+   */
+  const easeTo = useCallback(
+    (target: { offset: Offset; scale: number }, onDone?: () => void) => {
       cancelAnim();
-      if (reducedMotionRef.current) {
-        commitOffset(nearestInBounds(offsetRef.current, boundsRef.current));
-        return;
-      }
 
-      let vx = velocity.x;
-      let vy = velocity.y;
-
-      const step = () => {
-        const b = boundsRef.current;
-        const current = offsetRef.current;
-
-        const inBounds = isWithinBounds(current, b);
-        const fastEnough = Math.hypot(vx, vy) >= MIN_VELOCITY;
-
-        if (inBounds && fastEnough) {
-          // Free glide inside bounds with a small elastic cushion at the edges.
-          vx *= FRICTION;
-          vy *= FRICTION;
-          const next = clampOffset(
-            { x: current.x + vx, y: current.y + vy },
-            b,
-            DRAG_ELASTIC,
-          );
-          commitOffset(next);
-          rafRef.current = requestAnimationFrame(step);
-          return;
-        }
-
-        if (!inBounds) {
-          // Spring the view back to the nearest in-bounds position.
-          const target = nearestInBounds(current, b);
-          const nx = current.x + (target.x - current.x) * SPRING_STIFFNESS;
-          const ny = current.y + (target.y - current.y) * SPRING_STIFFNESS;
-          if (
-            Math.abs(target.x - nx) < SPRING_EPSILON &&
-            Math.abs(target.y - ny) < SPRING_EPSILON
-          ) {
-            commitOffset(target);
-            rafRef.current = null;
-            return;
-          }
-          commitOffset({ x: nx, y: ny });
-          rafRef.current = requestAnimationFrame(step);
-          return;
-        }
-
-        // In bounds and slow: settle.
-        commitOffset(nearestInBounds(current, b));
-        rafRef.current = null;
-      };
-
-      rafRef.current = requestAnimationFrame(step);
-    },
-    [cancelAnim, commitOffset],
-  );
-
-  // Ease to an arbitrary target offset/scale (mini-map jump, keyboard focus).
-  const panTo = useCallback(
-    (target: Offset, nextScale?: number) => {
-      cancelAnim();
-      const b = boundsRef.current;
-      const clampedTarget = nearestInBounds(target, b);
-      if (nextScale !== undefined) setScale(nextScale);
-
-      if (reducedMotionRef.current) {
-        commitOffset(clampedTarget);
+      if (configRef.current.reducedMotion) {
+        commit(target.offset, target.scale);
+        onDone?.();
         return;
       }
 
       const step = () => {
-        const current = offsetRef.current;
-        const nx = current.x + (clampedTarget.x - current.x) * SPRING_STIFFNESS;
-        const ny = current.y + (clampedTarget.y - current.y) * SPRING_STIFFNESS;
-        if (
-          Math.abs(clampedTarget.x - nx) < SPRING_EPSILON &&
-          Math.abs(clampedTarget.y - ny) < SPRING_EPSILON
-        ) {
-          commitOffset(clampedTarget);
+        const curO = offsetRef.current;
+        const curS = scaleRef.current;
+        const nx = curO.x + (target.offset.x - curO.x) * EASE_STIFFNESS;
+        const ny = curO.y + (target.offset.y - curO.y) * EASE_STIFFNESS;
+        const ns = curS + (target.scale - curS) * EASE_STIFFNESS;
+
+        const settled =
+          Math.abs(target.offset.x - nx) < EASE_OFFSET_EPSILON &&
+          Math.abs(target.offset.y - ny) < EASE_OFFSET_EPSILON &&
+          Math.abs(target.scale - ns) < EASE_SCALE_EPSILON;
+
+        if (settled) {
+          commit(target.offset, target.scale);
           rafRef.current = null;
+          onDone?.();
           return;
         }
-        commitOffset({ x: nx, y: ny });
+        commit({ x: nx, y: ny }, ns);
         rafRef.current = requestAnimationFrame(step);
       };
       rafRef.current = requestAnimationFrame(step);
     },
-    [cancelAnim, commitOffset],
+    [cancelAnim, commit],
   );
+
+  // Ease to an arbitrary target offset/scale (mini-map jump, keyboard focus,
+  // programmatic Home or station transforms). Clamps the target to the room
+  // bounds for the target scale so it never lands in empty space.
+  const panTo = useCallback(
+    (target: Offset, nextScale?: number) => {
+      const cfg = configRef.current;
+      const targetScale = nextScale ?? scaleRef.current;
+      const clamped = nearestInBounds(target, boundsAt(cfg.extent, targetScale));
+      easeTo({ offset: clamped, scale: targetScale });
+    },
+    [easeTo],
+  );
+
+  // Compute the snapTarget for the current view and ease to it, reporting the
+  // resolved focus once the view settles.
+  const settleToSnap = useCallback(() => {
+    const cfg = configRef.current;
+    const target: ViewTarget = snapTarget({
+      offset: offsetRef.current,
+      scale: scaleRef.current,
+      stations: cfg.stations,
+      titlePos: cfg.titlePos,
+      extent: cfg.extent,
+      viewport: cfg.viewport,
+      homeScale: cfg.homeScale,
+      focusScale: cfg.focusScale,
+      homeThreshold: cfg.homeThreshold,
+    });
+    easeTo({ offset: target.offset, scale: target.scale }, () => {
+      configRef.current.onSnap(target.focusedId);
+    });
+  }, [easeTo]);
 
   const nudge = useCallback(
     (dir: 'left' | 'right' | 'up' | 'down') => {
+      cancelAnim();
       const current = offsetRef.current;
       // Panning "left" reveals content to the left, i.e. moves the world right.
       const delta: Offset =
@@ -211,9 +223,16 @@ export function usePan(bounds: PanBounds, reducedMotion: boolean): UsePanResult 
             : dir === 'up'
               ? { x: 0, y: NUDGE_STEP }
               : { x: 0, y: -NUDGE_STEP };
-      panTo({ x: current.x + delta.x, y: current.y + delta.y });
+      const cfg = configRef.current;
+      const b = boundsAt(cfg.extent, scaleRef.current);
+      // Move a step within bounds, then settle on the snapTarget like a release.
+      commit(
+        clampOffset({ x: current.x + delta.x, y: current.y + delta.y }, b, 0),
+        scaleRef.current,
+      );
+      settleToSnap();
     },
-    [panTo],
+    [cancelAnim, commit, settleToSnap],
   );
 
   // ----- Pointer wiring (unified mouse + touch via Pointer Events). -----
@@ -224,7 +243,6 @@ export function usePan(bounds: PanBounds, reducedMotion: boolean): UsePanResult 
       draggingRef.current = true;
       dragStartPointerRef.current = { x: e.clientX, y: e.clientY };
       dragStartOffsetRef.current = offsetRef.current;
-      samplesRef.current = [{ t: performance.now(), x: e.clientX, y: e.clientY }];
       // Keep tracking the drag even if the pointer leaves the element.
       e.currentTarget.setPointerCapture?.(e.pointerId);
     },
@@ -240,18 +258,11 @@ export function usePan(bounds: PanBounds, reducedMotion: boolean): UsePanResult 
         x: startOffset.x + (e.clientX - start.x),
         y: startOffset.y + (e.clientY - start.y),
       };
-      // Rubber-band past the edges during the drag.
-      commitOffset(clampOffset(raw, boundsRef.current, DRAG_ELASTIC));
-
-      const now = performance.now();
-      const samples = samplesRef.current;
-      samples.push({ t: now, x: e.clientX, y: e.clientY });
-      // Drop samples older than the velocity window.
-      while (samples.length > 2 && now - samples[0]!.t > VELOCITY_WINDOW_MS) {
-        samples.shift();
-      }
+      // Rubber-band past the (scale-aware) edges during the drag.
+      const b = boundsAt(configRef.current.extent, scaleRef.current);
+      commit(clampOffset(raw, b, DRAG_ELASTIC), scaleRef.current);
     },
-    [commitOffset],
+    [commit],
   );
 
   const endDrag = useCallback(
@@ -259,23 +270,10 @@ export function usePan(bounds: PanBounds, reducedMotion: boolean): UsePanResult 
       if (!draggingRef.current) return;
       draggingRef.current = false;
       e.currentTarget.releasePointerCapture?.(e.pointerId);
-
-      // Estimate release velocity (px per frame ≈ px/ms * 16.67) from recent samples.
-      const samples = samplesRef.current;
-      let velocity: Offset = { x: 0, y: 0 };
-      if (samples.length >= 2) {
-        const first = samples[0]!;
-        const last = samples[samples.length - 1]!;
-        const dt = last.t - first.t;
-        if (dt > 0) {
-          const perMs = { x: (last.x - first.x) / dt, y: (last.y - first.y) / dt };
-          velocity = { x: perMs.x * 16.67, y: perMs.y * 16.67 };
-        }
-      }
-      samplesRef.current = [];
-      startInertia(velocity);
+      // Magnetic snap: always settle on a station or the Home_View.
+      settleToSnap();
     },
-    [startInertia],
+    [settleToSnap],
   );
 
   // Clean up any running animation on unmount.

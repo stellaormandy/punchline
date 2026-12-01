@@ -43,11 +43,27 @@ export interface StationDef {
 }
 
 /**
- * World-pixel spacing of the station ring from the center title. Stations are
- * placed roughly a viewport away from the title so each is its own screen.
+ * World-pixel spacing of the station ring from the center title.
+ *
+ * These are deliberately small (a *compact* ring). The station positions span
+ * [-SPREAD_X, +SPREAD_X] × [-SPREAD_Y, +SPREAD_Y], so `layoutExtent` is a box
+ * of 2·SPREAD_X wide by 2·SPREAD_Y tall. With a typical viewport around
+ * 1024×768, these values keep the full room bounding box to roughly
+ *   width  ≈ 1280 / 1024 ≈ 1.25× viewport
+ *   height ≈  960 /  768 ≈ 1.25× viewport
+ * — comfortably within the ~2.5× budget of Requirement 1.2 even after the
+ * Home_View fit margin grows the box by a station half-size. The machines
+ * themselves render large (Room/CSS, Req 5.5), so a tight ring is what keeps
+ * most of every station visible at once while still separating neighbours; the
+ * Home_View fit scale (`fitScale`) then zooms the whole thing to fit the
+ * screen. (Requirements 1.2, 1.3, 1.4.)
+ *
+ * The direction assignments below are unchanged from the earlier wide layout:
+ * only the magnitude shrinks, so `layoutExtent` and `nextStationInDir` (which
+ * depend on sign/relative direction, not absolute spacing) keep their behavior.
  */
-const SPREAD_X = 1200;
-const SPREAD_Y = 900;
+const SPREAD_X = 640;
+const SPREAD_Y = 480;
 
 /**
  * The single source of truth for the Room layout. Six stations placed by

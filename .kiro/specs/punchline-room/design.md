@@ -22,8 +22,8 @@ It also fixes two display bugs in the DOM card rendering and forces an always-li
 
 | Design section | Requirements |
 |---|---|
-| Room canvas & panning model | 1, 4 |
-| Station zoom & controls | 2 |
+| Room canvas & panning model (compact layout, fit-to-viewport Home_View, scale-aware bounds, magnetic snap, blank-click/Escape to Home) | 1 (incl. 1.2, 1.4, 1.5, 1.9–1.18), 4 |
+| Station zoom & controls (focus zoom, hidden Back_To_Room_Control, Escape to Home) | 2 (incl. 2.2–2.5) |
 | Mini-map | 3 |
 | Keyboard navigation | 4 |
 | Theme override & visual language | 5, 14.4 |
@@ -51,7 +51,7 @@ graph TD
     App --> DeckProvider[DeckStoreProvider - localStorage]
   end
 
-  Room --> Pan[usePan hook - offset/velocity/inertia/clamp]
+  Room --> Pan[usePan hook - offset/scale/elastic drag/snap-on-release]
   Room --> MiniMap[MiniMap - jump-to menu]
   Room --> StationLayer[Station layer - positioned by direction]
 
@@ -87,7 +87,11 @@ graph TD
 
 ### Station spatial layout
 
-Stations are placed on the canvas by compass direction from the center title, matching the requirements' fixed placements. Positions are expressed in canvas coordinates (px) in a single layout constant so the mini-map, arrow hints, and pan clamp all derive from one source of truth.
+Stations are placed on the canvas by compass direction from the center title, matching the requirements' fixed placements. Positions are expressed in canvas coordinates (px) in a single layout constant (`src/lib/stations.ts`) so the mini-map, arrow hints, pan clamp, and home-fit scale all derive from one source of truth.
+
+**Compact ring, large machines.** The layout is deliberately packed: the ring spacing (`SPREAD_X`, `SPREAD_Y`) is small so the Room's overall bounding box (`layoutExtent`) stays compact — no more than ~2.5× the viewport on each axis (Requirement 1.2). Station illustrations, by contrast, render with a **large footprint** (each machine occupies at least a third of the viewport's smaller dimension at the Home_View scale, Requirement 4.x/5.5). The consequence is that station illustrations are large relative to the small layout extent, so neighbouring machines sit close together and most of every station is visible at once in the Home_View. This is the opposite of the earlier "one viewport per station" spacing: the layout extent is now small relative to a viewport rather than several viewports wide.
+
+`layoutExtent(stations)` returns the axis-aligned world bounding box spanning every station center and the title; it is the one input the home-fit scale and the pan clamp are derived from. `nextStationInDir` (arrow-key focus movement) is unchanged by the compaction — it depends only on the relative direction between station positions, not on absolute spacing.
 
 ```mermaid
 graph TD
@@ -114,48 +118,70 @@ graph TD
 
 ### Panning model
 
-The Room is a fixed-size viewport containing an inner "world" element that is translated by a CSS `transform: translate3d(x, y, 0) scale(s)`. Panning changes `x`/`y`; station zoom changes `x`/`y`/`s` together.
+The Room is a fixed-size viewport containing an inner "world" element that is translated and scaled by a CSS `transform: translate3d(x, y, 0) scale(s)`. Panning changes `x`/`y`; the Home_View and station zoom change `x`/`y`/`s` together. Unlike the earlier model, **scale now varies between views**: the Home_View uses a computed fit-to-viewport scale (`homeScale`, typically `< 1` so the whole compact room fits), and a focused station uses a larger `focusScale`. Because scale varies, every piece of pan math that converts between world and screen space must account for the current scale.
+
+**Scale-aware bounds.** Centering a station at world position `p` under scale `s` requires `offset = -p * s` so the station lands at the viewport center. The reachable offset range therefore depends on scale: the pan bounds for a given scale `s` are the negated, scaled layout extent,
+
+```
+boundsAt(extent, s) = {
+  minX: -extent.maxX * s, maxX: -extent.minX * s,
+  minY: -extent.maxY * s, maxY: -extent.minY * s,
+}
+```
+
+The Room recomputes the bounds whenever the active scale changes and passes them to the pure clamp/snap helpers, so "cannot pan into empty space beyond the outermost stations" (Requirement 1.13) holds at whatever scale the view is currently at.
+
+**Home_View fit (Requirement 1.5, 5).** A pure helper `fitScale(extent, viewport, margin)` (in `src/lib/pan.ts`) computes the scale at which the room's full bounding box — the `layoutExtent` grown by `margin` (a station half-size, so the outermost machines are not clipped) — fits inside the given `viewport`, capped at a maximum of `1`. The Home_View transform is then `scale = fitScale(...)` with `offset = -TITLE_POS * homeScale` (centered on the title). Because `homeScale ≤ 1 < focusScale`, the view visibly zooms out to the whole room at home and zooms in on a focused station.
 
 Pan behavior is implemented in a `usePan` hook:
 
-- **Input:** unified Pointer Events (`pointerdown`/`pointermove`/`pointerup`), covering mouse and touch (Requirements 1.4, 1.5). The hook uses `setPointerCapture` so a drag that leaves the element still tracks.
-- **Drag:** while dragging, `offset = dragStartOffset + (pointer - dragStartPointer)`. The hook records recent pointer samples to estimate release velocity.
-- **Clamp with elastic overflow (1.8, 1.9):** a pure function `clampOffset(offset, bounds, elasticLimit)` keeps the offset within the room bounds. When the raw offset exceeds a bound, the overflow is passed through a diminishing-returns function so movement past the edge shrinks the farther you drag (rubber-band). The overflow never exceeds `elasticLimit`.
-- **Inertia (1.6):** on release, if reduced motion is off, a `requestAnimationFrame` loop applies the release velocity with per-frame friction (`v *= friction`) until `|v|` falls below a threshold, clamping each frame. When the loop detects the offset is out of bounds, it switches to a spring that pulls back to the nearest in-bounds position (1.10).
-- **Spring-back (1.10, 1.11):** releasing out of bounds springs back when motion is allowed, or snaps instantly (`clampOffset` with zero elastic) when reduced motion is on.
-- **Reduced motion (1.7, 1.11, 14.6):** inertia and spring loops are skipped; the hook snaps directly to the clamped offset on release.
+- **Input:** unified Pointer Events (`pointerdown`/`pointermove`/`pointerup`), covering mouse and touch (Requirements 1.7, 1.8). The hook uses `setPointerCapture` so a drag that leaves the element still tracks.
+- **Drag:** while dragging, `offset = dragStartOffset + (pointer - dragStartPointer)`, clamped each move with elastic overflow.
+- **Clamp with elastic overflow (1.13, 1.14):** the pure function `clampOffset(offset, bounds, elasticLimit)` keeps the offset within the (scale-aware) room bounds. When the raw offset exceeds a bound, the overflow is passed through a diminishing-returns function so movement past the edge shrinks the farther you drag (rubber-band). The overflow never exceeds `elasticLimit`.
+- **Magnetic snap on release (1.9–1.12, 1.15, 1.16):** on release the hook calls the pure `snapTarget(...)` selector (below) to pick the settled view — either a station-centered transform or the Home_View — and eases to it. This **replaces** the old free-inertia glide followed by spring-back-to-nearest-in-bounds: the view no longer rests wherever momentum and the clamp leave it, it is magnetically pulled to a station or home.
+- **Reduced motion (1.12, 14.6):** the easing loop is skipped and the view is set directly to the `snapTarget`. Reduced motion still snaps to a `snapTarget` (a station or home), it just arrives instantly with no inertia or animation.
 
-The clamp and elastic math are **pure functions** extracted to `src/lib/pan.ts` so they can be property-tested without a DOM. The rAF loop, pointer wiring, and transform application live in the `usePan` hook / `Room` component (animations stay out of `src/lib`).
+The clamp, elastic, fit-scale, and snap-selection math are all **pure functions** in `src/lib/pan.ts` so they can be property-tested without a DOM. The easing/spring loop, pointer wiring, and transform application live in the `usePan` hook / `Room` component (animations stay out of `src/lib`).
 
 ### Station zoom model
 
-Selecting a station (tap, mini-map, or Enter on a focused station) transitions the Room from "overview" to "focused" state:
+Selecting a station (tap, mini-map, Enter on a focused station, or a snap that resolves to a station) transitions the Room from the Home_View to a "focused" state:
 
-- Compute the target transform that centers the station in the viewport at a zoom scale (`scale > 1`), then animate `x`/`y`/`s` with a Framer Motion spring. An overlay panel mounts with the station's controls (Requirement 2.1).
-- A **Back** control returns to the overview transform and unmounts the panel (2.2, 2.3).
-- Under reduced motion the transform is applied instantly with no transition (2.4).
-- Each station shows a short plain-language "How it really worked" note with no trademarks or company names (2.5, 2.6). These notes are authored as static strings in each station component.
+- Compute the target transform that centers the station in the viewport at `focusScale` (`focusScale > homeScale`), then animate `x`/`y`/`s` with a Framer Motion spring. An overlay panel mounts with the station's controls (Requirement 2.1).
+- Returning to the Home_View happens through three routes, all of which resolve to the Home_View transform (home offset + `homeScale`):
+  - a **blank-canvas click/tap** where the pointer moved less than ~5 px between pointer-down and pointer-up (2 of Requirement 1.17/1.18);
+  - the **Escape** key (Requirement 2.4);
+  - the **visually hidden `Back_To_Room_Control`** for keyboard and screen-reader users (Requirement 2.2, 2.3).
+- Under reduced motion the transform is applied instantly with no zoom transition (2.5).
+- Each station shows a short plain-language "How it really worked" note with no trademarks or company names (2.6, 2.7). These notes are authored as static strings in each station component.
 
-The Room is a small state machine:
+There is no longer a visible "Back to centre"/recenter button; the only on-screen way back to Home from a focused station is the blank-canvas click, with Escape and the hidden control as the keyboard/SR path.
+
+The Room is a small state machine. `Home_View` is the settled zoomed-out state centered on the title; `Panning` is an active drag; `Focused` is a station zoomed in:
 
 ```mermaid
 stateDiagram-v2
-  [*] --> Overview
-  Overview --> Panning: pointerdown / arrow key
-  Panning --> Overview: release (settle)
-  Overview --> Focused: tap station / miniMap select / Enter
-  Focused --> Overview: Back control
+  [*] --> Home_View
+  Home_View --> Panning: pointerdown / arrow key
+  Panning --> Home_View: release & snapTarget = home
+  Panning --> Focused: release & snapTarget = station
+  Home_View --> Focused: tap station / miniMap select / Enter
+  Focused --> Home_View: blank-canvas click / Escape / Back_To_Room_Control
+  Focused --> Panning: pointerdown
 ```
+
+The **pointer-move threshold** (~5 px between pointer-down and pointer-up on blank canvas) is what distinguishes a click from a drag: a movement of 5 px or more is treated as a pan drag and never fires the "return to Home" click handler (Requirement 1.17, 1.18), so dragging never accidentally recenters the view.
 
 ### Mini-map
 
-A fixed-position `MiniMap` renders a scaled-down schematic of the room with a dot per station and a rectangle showing the current viewport. It subscribes to the live pan offset so the viewport rectangle tracks during a pan (Requirement 3.3). Selecting a station dot computes the centering offset for that station and hands it to the pan controller, which eases to it (3.2).
+A fixed-position `MiniMap` renders a scaled-down schematic of the room with a dot per station and a rectangle showing the current viewport. It subscribes to the live pan offset and scale so the viewport rectangle tracks during a pan and resizes as the view zooms (Requirement 3.3). Selecting a station dot computes the centering offset for that station at `focusScale` and hands offset-plus-scale to the pan controller's `panTo`, which eases to it (3.2).
 
 ### Keyboard navigation
 
-- The Room world element is focusable (`tabIndex=0`). Arrow keys pan by a fixed step via the same pan controller (Requirement 4.1).
-- Each station is a focusable element in a roving-tabindex group; arrow/Tab moves focus between stations (4.3). Focusing a station eases the view toward it so the focused station is visible.
+- The Room world element is focusable (`tabIndex=0`). Arrow keys pan by a fixed step via the pan controller's `nudge` (Requirement 4.1). A nudge moves the offset one step; the view then settles on its `snapTarget` so keyboard panning lands on a station or home exactly as pointer panning does. (Arrow-key behaviour is kept consistent with Requirement 4: a nudge pans a step rather than jumping focus between stations, and focus movement between stations is a separate roving-tabindex concern below.)
+- Each station is a focusable element in a roving-tabindex group; arrow/Tab moves focus between stations via `nextStationInDir` (4.3). Focusing a station eases the view toward it so the focused station is visible.
 - Enter on a focused station opens it (4.2), equivalent to a tap.
+- Escape returns a focused station to the Home_View (2.4), and the visually hidden `Back_To_Room_Control` does the same for assistive technology (2.2, 2.3).
 
 ## Components and Interfaces
 
@@ -166,7 +192,8 @@ New files follow the existing convention: pure logic in `src/lib` (no React), on
 ```
 src/lib/
   savedDecks.ts   # localStorage schema, serialize/deserialize, sort, rebuild
-  pan.ts          # clampOffset, elastic overflow, bounds math
+  stations.ts     # compact layout constant, layoutExtent, nextStationInDir
+  pan.ts          # clampOffset, elastic overflow, bounds math, fitScale, snapTarget
 ```
 
 #### `savedDecks.ts`
@@ -236,17 +263,72 @@ export interface Offset { x: number; y: number; }
 /** Inclusive min/max the offset may take to keep the world in view. */
 export interface PanBounds { minX: number; maxX: number; minY: number; maxY: number; }
 
+/** A viewport size in screen px. */
+export interface Viewport { width: number; height: number; }
+
+/** The axis-aligned world bounding box of the layout (from stations.ts). */
+export interface LayoutExtent { minX: number; maxX: number; minY: number; maxY: number; }
+
+/** A settled view: where to translate, at what scale, and which station (if
+ *  any) is focused. A `null` focus means the Home_View. */
+export interface ViewTarget {
+  offset: Offset;
+  scale: number;
+  focusedId: StationId | null;
+}
+
 /** Clamp an offset to bounds, allowing up to `elastic` px of rubber-band
  *  overflow past each edge via a diminishing-returns curve.
  *  elastic = 0 produces a hard clamp (reduced-motion / snap). */
 export function clampOffset(o: Offset, b: PanBounds, elastic: number): Offset;
 
-/** True iff the offset is strictly within bounds (no overflow). */
+/** True iff the offset is within bounds on both axes (no overflow). */
 export function isWithinBounds(o: Offset, b: PanBounds): boolean;
 
-/** Nearest in-bounds offset (hard clamp, no elastic); spring-back target. */
+/** Nearest in-bounds offset (hard clamp, no elastic); snap/settle target. */
 export function nearestInBounds(o: Offset, b: PanBounds): Offset;
+
+/** Pan bounds for a given scale: the negated, scaled layout extent. Used so
+ *  the clamp and snap stay correct as the view zooms (home vs focus scale). */
+export function boundsAt(extent: LayoutExtent, scale: number): PanBounds;
+
+/** Scale at which the room's bounding box (extent grown by `margin` px of
+ *  world-space breathing room, e.g. a station half-size) fits inside
+ *  `viewport`. Capped at `maxScale` (default 1) so the home view never zooms
+ *  in past 1:1. Pure geometry; returns a positive finite scale. */
+export function fitScale(
+  extent: LayoutExtent,
+  viewport: Viewport,
+  margin: number,
+  maxScale?: number,
+): number;
+
+/** Choose the settled view when a drag ends: a magnetic snap.
+ *
+ *  Maps the current view-center (the world point under the viewport center,
+ *  derived from `offset` and `scale`) to the nearest station center. If the
+ *  nearest attractor is the title/home region (within `homeThreshold` world px
+ *  of TITLE_POS), returns the Home_View (offset centered on the title at
+ *  `homeScale`, focusedId = null). Otherwise returns that station centered at
+ *  `focusScale` with its id as `focusedId`.
+ *
+ *  The returned offset is always produced through `boundsAt(extent, scale)` +
+ *  `nearestInBounds`, so it is guaranteed to lie within the room bounds for the
+ *  returned scale. Pure and deterministic: no DOM, no animation. */
+export function snapTarget(args: {
+  offset: Offset;
+  scale: number;
+  stations: readonly StationDef[];
+  titlePos: Offset;
+  extent: LayoutExtent;
+  viewport: Viewport;
+  homeScale: number;
+  focusScale: number;
+  homeThreshold: number;
+}): ViewTarget;
 ```
+
+`fitScale` and `snapTarget` are pure selection/geometry math (no React, no animation); the easing that moves the live view to a `snapTarget` lives in `usePan`. `StationDef`/`StationId` are imported from `stations.ts`; `boundsAt` is the single place the scale-aware bounds are computed so `Room`, `usePan`, and `snapTarget` agree.
 
 ### Shared store: `DeckStoreProvider` / `useDeckStore`
 
@@ -279,9 +361,9 @@ export function useDeckStore(): DeckStore;
 
 ```
 src/components/
-  Room.tsx            # pannable canvas, state machine, keyboard, arrow hints
+  Room.tsx            # pannable canvas, state machine, keyboard, arrow hints, blank-click/Escape-to-Home, hidden Back_To_Room_Control
   MiniMap.tsx         # overview + jump-to
-  StationFrame.tsx    # wraps a station: illustration (overview) + panel (focused) + Back + "How it really worked" note
+  StationFrame.tsx    # wraps a station: illustration (home) + panel (focused) + visually-hidden Back_To_Room_Control + "How it really worked" note
   illustrations/      # inline-SVG flat machine graphics (TapeReelsSvg, ReaderSvg, PrinterSvg, SorterSvg, KeypunchSvg, CardStackSvg)
 src/components/stations/
   KeypunchStation.tsx
@@ -307,8 +389,12 @@ export interface StationFrameProps {
   def: StationDef;
   focused: boolean;              // this station is the zoomed one
   onOpen(): void;                // tap / Enter
-  onBack(): void;                // back control
-  howItWorked: string;           // plain-language note, no trademarks (2.5, 2.6)
+  /** Return to the Home_View. Rendered as a VISUALLY HIDDEN control
+   *  (class .sr-only / visually-hidden) so keyboard and screen-reader users
+   *  have a reachable "Back to room" button, while pointer users return via a
+   *  blank-canvas click or Escape (2.2, 2.3). */
+  onBack(): void;
+  howItWorked: string;           // plain-language note, no trademarks (2.6, 2.7)
   children: React.ReactNode;     // the station's controls panel
 }
 
@@ -317,18 +403,52 @@ export interface RoomProps {
 }
 ```
 
+**Room interaction model.** The Room owns the focused-station state and wires the pan controller to the compact layout:
+
+- It derives `homeScale = fitScale(layoutExtent(stations), viewport, stationHalfSize)` and keeps a fixed `focusScale`, then builds the Home_View transform (`offset = -titlePos * homeScale`, `scale = homeScale`) and passes `{ stations, titlePos, extent, viewport, homeScale, focusScale, homeThreshold, reducedMotion, onSnap }` to `usePan`.
+- **Opening a station** (tap / Enter / mini-map / a release that snaps to a station) sets the focused id and drives the view to that station via `snapTarget`/`panTo` at `focusScale` (Requirement 2.1).
+- **Returning to Home** has three routes, all easing to the Home_View transform:
+  - *Blank-canvas click/tap* — a pointer down-then-up on a blank part of the canvas (not a station illustration or control) where the pointer moved **less than 5 px** is treated as a click and returns to Home (1.17); a movement of 5 px or more is a drag and is ignored by the click handler (1.18). The Room tracks pointer-down position and the total movement to make this decision, so a drag can never register as a recenter click.
+  - *Escape key* — returns to Home from a focused station (2.4).
+  - *Visually hidden `Back_To_Room_Control`* — a `.sr-only`/`visually-hidden` button inside the focused `StationFrame`, so keyboard and screen-reader users can return to Home even though there is no visible recenter button (2.2, 2.3).
+- The previously visible "Back to centre"/recenter button is **removed**; there is no visible recenter affordance.
+- The mini-map jump and arrow-key panning continue to work (3, 4), and reduced motion still applies (snaps instantly, 14.6).
+
 `usePan` hook signature:
 
 ```ts
 export interface UsePanResult {
   offset: Offset;                 // current translate
-  scale: number;                  // current zoom (1 in overview)
+  scale: number;                  // current zoom (homeScale at home, focusScale when focused)
   bind: React.HTMLAttributes<HTMLElement>; // pointer handlers to spread
-  panTo(target: Offset, scale?: number): void; // mini-map / keyboard / focus
-  nudge(dir: 'left' | 'right' | 'up' | 'down'): void; // arrow-key step
+  /** Ease the view to a target offset and optional scale: mini-map / keyboard
+   *  focus / programmatic Home or station transforms. */
+  panTo(target: Offset, scale?: number): void;
+  /** Pan one fixed step in a compass direction, then settle on the snapTarget. */
+  nudge(dir: 'left' | 'right' | 'up' | 'down'): void;
 }
-export function usePan(bounds: PanBounds, reducedMotion: boolean): UsePanResult;
+
+/** What usePan needs to compute the snapTarget on release. The hook owns no
+ *  layout knowledge itself; the Room passes the layout + scales + viewport in.
+ *  `onSnap` lets the Room learn which station (or home) the view settled on so
+ *  it can mount/unmount the focused panel. */
+export interface UsePanConfig {
+  stations: readonly StationDef[];
+  titlePos: Offset;
+  extent: LayoutExtent;
+  viewport: Viewport;
+  homeScale: number;
+  focusScale: number;
+  homeThreshold: number;
+  reducedMotion: boolean;
+  /** Called after a release settles, with the resolved focus (null = home). */
+  onSnap(focusedId: StationId | null): void;
+}
+
+export function usePan(config: UsePanConfig): UsePanResult;
 ```
+
+On release `usePan` computes `snapTarget(...)` from the config, eases `offset` + `scale` to it (spring when motion is allowed, instant set under reduced motion), and calls `onSnap(target.focusedId)` so the Room can open the focused station's panel or return to Home. During a drag the hook still pans with the elastic clamp against `boundsAt(extent, currentScale)`. `panTo(target, scale?)` eases to an arbitrary transform (used by the mini-map jump, keyboard focus, Escape/blank-click Home, and programmatic station open) and can now change scale as well as offset. `nudge` pans one step and then triggers the same snap settle. The old inertia-glide + spring-back-to-nearest-in-bounds path and its velocity sampling are removed.
 
 ### Station components
 
@@ -398,7 +518,7 @@ All comparators are stable (ties keep prior relative order) so sorting is a dete
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-The new **pure logic** (`savedDecks.ts`, `pan.ts`) is well-suited to property-based testing: `serialize`/`deserialize` is a round-trip, sorting has invariants (permutation + ordering + stability), rebuilding via `buildDeck` is deterministic, and the pan clamp has bound invariants. The UI stations (panning animation, SVG illustrations, zoom transitions, reveal animations) are tested with example/snapshot tests instead (see Testing Strategy). The existing encode/decode and image round-trip properties are **not re-specified or modified** here; they continue to live in the existing test suite and must keep passing (15.6).
+The new **pure logic** (`savedDecks.ts`, `pan.ts`) is well-suited to property-based testing: `serialize`/`deserialize` is a round-trip, sorting has invariants (permutation + ordering + stability), rebuilding via `buildDeck` is deterministic, the pan clamp has bound invariants, the magnetic `snapTarget` must always land on a station-or-home within bounds, and `fitScale` must always fit the extent within the viewport. The UI stations (panning animation, SVG illustrations, zoom transitions, reveal animations) are tested with example/snapshot tests instead (see Testing Strategy). The existing encode/decode and image round-trip properties are **not re-specified or modified** here; they continue to live in the existing test suite and must keep passing (15.6).
 
 ### Property 1: Saved-decks serialization round-trip preserves origin
 
@@ -446,13 +566,25 @@ The new **pure logic** (`savedDecks.ts`, `pan.ts`) is well-suited to property-ba
 
 *For any* offset, bounds, and non-negative elastic limit, `clampOffset` returns an offset that never exceeds the corresponding bound by more than `elastic` on any axis; and when `elastic` is 0 the result lies within the hard bounds.
 
-**Validates: Requirements 1.8, 1.9, 1.11**
+**Validates: Requirements 1.13, 1.14**
 
 ### Property 9: Clamp is idempotent at rest and nearestInBounds is a projection
 
 *For any* offset already within bounds, `clampOffset(o, b, elastic) == o`; and *for any* offset, `nearestInBounds(o, b)` is within bounds and equals `o` when `o` was already within bounds.
 
-**Validates: Requirements 1.8, 1.10, 1.11**
+**Validates: Requirements 1.13, 1.14**
+
+### Property 10: Snap always lands on a station-or-home within bounds
+
+*For any* offset and scale drawn from the configured ranges, any compact station layout, and the Home_View/focus scales, `snapTarget(...)` returns a `ViewTarget` whose `focusedId` is either `null` (the Home_View) or the id of one of the provided stations, and whose `offset` lies within `boundsAt(extent, target.scale)` — never between a station and home and never outside the room bounds. The result is deterministic for identical inputs.
+
+**Validates: Requirements 1.9, 1.10, 1.12, 1.15, 1.16**
+
+### Property 11: Fit scale fits the extent within the viewport
+
+*For any* non-empty layout extent, any positive viewport, and any non-negative margin, `fitScale(extent, viewport, margin, maxScale)` returns a positive, finite scale no greater than `maxScale` (default `1`) such that the extent grown by `margin` on each side, scaled by the result, fits within the viewport on both axes (its scaled width ≤ viewport width and scaled height ≤ viewport height, up to floating-point tolerance), with equality on at least the binding axis whenever that scale is below `maxScale`.
+
+**Validates: Requirements 1.5**
 
 ## Error Handling
 
@@ -464,7 +596,7 @@ The new **pure logic** (`savedDecks.ts`, `pan.ts`) is well-suited to property-ba
 | Uploaded image not a Punchline deck (bad fiducials / version) | `decodeImageFile` throws `InvalidDeckError` / newer-version error; the station enters `error` state and shows "couldn't read this image." | 7.9 |
 | Decoded deck missing cards | `decodeImageFile` returns a `missing-card` warning; station shows an "incomplete deck" banner but still displays what decoded. | 7.10 |
 | Corrupt / out-of-order card in a deck | `unreadable-col` / `out-of-order` warnings → per-card "card N looks corrupt" banner. | 7.11 |
-| Pan offset driven out of range by rapid input | `clampOffset` bounds it every frame; spring/snap returns it in-bounds on release. | 1.8–1.11 |
+| Pan offset driven out of range by rapid input | `clampOffset` bounds it every frame against the scale-aware bounds; the magnetic `snapTarget` returns it onto a station or home, in-bounds, on release. | 1.13, 1.14, 1.9, 1.10, 1.16 |
 | `navigator.share` unsupported or rejected | Fall back to PNG download (existing Compose pattern). | 8.6 |
 
 The store must not emit uncaught exceptions or console errors during normal operation (Requirement 14.7).
@@ -511,7 +643,7 @@ This keeps the override local to the feature and leaves `global.css`'s dark-mode
 - Stations and their controls are keyboard operable via the roving-tabindex station group and Enter-to-open (14.3, 4.x).
 - The light theme must meet contrast on text and controls (14.4); token values are the existing audited light tokens.
 - The existing `HoleTooltip` tap-to-learn remains wired in the stations that show cards (14.5).
-- Reduced motion disables inertia pan and zoom animation (14.6).
+- Reduced motion disables the snap easing and zoom animation: releases and view changes jump straight to the `snapTarget`/Home/station transform with no inertia or animation (14.6).
 - No console errors in normal operation (14.7).
 
 ## Testing Strategy
@@ -535,20 +667,23 @@ Located under `tests/` mirroring `src/lib`: `savedDecks.test.ts`, `pan.test.ts`.
 | 7 deleteDeck removes exactly one | `savedDecks.test.ts` (pure reducer form) | arbitrary state + present id |
 | 8 clampOffset within bounds+elastic | `pan.test.ts` | arbitrary offsets, bounds, elastic ≥ 0 |
 | 9 clamp idempotence / projection | `pan.test.ts` | arbitrary offsets and bounds |
+| 10 snapTarget lands on station-or-home within bounds | `pan.test.ts` | arbitrary offsets/scales in range, compact station layouts, home/focus scales |
+| 11 fitScale fits extent within viewport (≤ maxScale) | `pan.test.ts` | arbitrary non-empty extents, positive viewports, margins ≥ 0 |
 
 Store mutations (`addDeck`/`deleteDeck`) are implemented as **pure reducer functions** in `savedDecks.ts` (e.g. `addRecord`, `removeRecord`) so Properties 5–6 can be tested without React; the `useDeckStore` hook wraps those reducers and adds persistence.
 
 ### Unit / example tests
 
 - `savedDecks.ts`: explicit examples for the empty store, a single deck, the 720-char boundary, a legacy record missing `origin` (loads as `'created'`), and each corrupt-input shape (null, `""`, `"not json"`, wrong version, missing required fields).
-- `pan.ts`: specific bound/elastic examples including zero-size bounds and exactly-on-edge offsets.
+- `pan.ts`: specific bound/elastic examples including zero-size bounds and exactly-on-edge offsets; a `fitScale` example where the extent is larger than the viewport (scale `< 1`) and one where it is smaller (scale capped at `1`); a `snapTarget` example at the title region (resolves to home) and one near a station center (resolves to that station), each verified in-bounds.
 
 ### UI tests (example / integration — PBT not applicable)
 
 Panning animation, SVG rendering, zoom transitions, and reveal animations are UI behavior where behavior does not vary meaningfully with generated inputs, so they use example-based tests rather than properties:
 
-- Room renders all six stations and centers on the title initially (1.1, 1.2); arrow-key nudge changes offset in the expected direction (4.1).
-- Station open/back toggles the focused panel (2.1–2.3); reduced-motion path applies the transform without transition (2.4).
+- Room renders all six stations and opens at the Home_View: fit-to-viewport scale (`homeScale ≤ 1`) centered on the title so most of every station is visible (1.1, 1.2, 1.5); arrow-key nudge changes offset in the expected direction (4.1).
+- Station open sets the focused panel and zooms to `focusScale` (2.1); returning to Home works via a blank-canvas click under the 5 px move threshold (1.17), via Escape (2.4), and via the visually hidden `Back_To_Room_Control` (2.2, 2.3); a blank-canvas pointer gesture that moves ≥ 5 px does not recenter (1.18). Reduced-motion path applies the transform without transition (2.5).
+- `snapTarget` on release settles the view on a station or the Home_View and never between them or out of bounds (1.9, 1.10, 1.15, 1.16), instantly under reduced motion (1.12).
 - CardReaderStation: a mocked `decodeImageFile` success shows the message, then-vs-now panel, and (mocked) feeds the printer; thrown error shows the unreadable banner; a `missing-card`/`unreadable-col` warning shows the right banner (7.9–7.12). The "Save to stack" control appears only in the `done` state (not on error), and activating it calls `store.addReceivedDeck(message)` once (7.13–7.15).
 - CardStackStation send: `navigator.canShare` true → `share` called with a file; false → download path (8.5, 8.6).
 - CardStackStation origin indicator: a stack mixing `'created'` and `'received'` decks renders both, and each deck shows the matching origin badge/label (distinct icon + text, not colour-only) (8.1, 8.8).

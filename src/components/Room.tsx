@@ -2,28 +2,36 @@
  * Room.tsx — the single pannable "computer room" canvas.
  *
  * Renders all six stations from the one `StationDef[]` layout constant on a
- * single canvas (Requirement 1.1), centres the initial view on the "punchline"
- * title (1.2), and shows directional arrow hints toward each station while the
- * view is centred on the title (1.3). Panning is handled by the `usePan` hook,
- * whose `bind` handlers are spread onto the canvas and whose offset/scale are
- * applied as `transform: translate3d(x, y, 0) scale(s)` on the inner world
- * element. The pan bounds are derived from the station layout so the view
- * cannot move into empty space beyond the outermost stations (1.8).
+ * single canvas (Requirement 1.1). The layout is deliberately compact; the
+ * initial view is the Home_View — the whole room fit to the viewport at a
+ * computed `homeScale` and centred on the "punchline" title (1.2, 1.5) — so
+ * most of every (large) machine is visible at once (1.4, 5.5). Directional
+ * arrow hints point toward each station while the view rests at Home (1.6).
  *
- * The Room is a small overview↔focused state machine: tapping a station (or
- * pressing Enter on a focused station) zooms to it via a Framer Motion spring
- * and mounts its controls panel (2.1); the panel's Back control returns to the
- * overview (2.2, 2.3). Under reduced motion the zoom transform is applied with
- * no transition (2.4). The per-station controls are placeholders here; the
- * interactive stations are built in later tasks (12–19).
+ * The world transform (`translate3d(x, y, 0) scale(s)`) is driven entirely by
+ * the `usePan` hook's live `offset`/`scale`. `usePan` owns drag panning with an
+ * elastic rubber-band clamp and the magnetic snap-on-release that settles the
+ * view on a station (at `focusScale`) or back on Home (at `homeScale`). The
+ * Room learns the settled focus through `usePan`'s `onSnap` callback and keeps
+ * its `focusedId` in sync (1.9–1.16).
+ *
+ * The Room is a small Home_View ↔ Panning ↔ Focused state machine. Three routes
+ * return a focused station to the Home_View, all easing to the same Home_View
+ * transform:
+ *  - a blank-canvas click/tap where the pointer moved < 5 px (a click, not a
+ *    drag) — a movement of ≥ 5 px is a pan and never recentres (1.17, 1.18);
+ *  - the Escape key (2.4);
+ *  - a visually hidden "Back to room" control for keyboard / screen-reader
+ *    users, since there is no visible recenter button (2.2, 2.3).
  *
  * Keyboard navigation (Requirement 4): the canvas world element is focusable
- * (`tabIndex=0`) and arrow keys pan it a fixed step via `usePan().nudge` (4.1).
- * The six station tiles form a roving-tabindex group — exactly one is tabbable
- * at a time — so Tab reaches the stations once and arrow keys move focus to the
- * spatially nearest station in that direction, easing the view toward whichever
- * station has focus (4.3). Enter on a focused station opens it, the same as a
- * tap, handled natively by the overview `<button>` (4.2).
+ * (`tabIndex=0`) and arrow keys pan it a fixed step via `usePan().panTo` (4.1).
+ * The six station tiles form a roving-tabindex group so Tab reaches them once
+ * and arrow keys move focus to the spatially nearest station in that direction,
+ * easing the view toward whichever station has focus (4.3). Enter on a focused
+ * tile opens it, the same as a tap, handled natively by the overview
+ * `<button>` (4.2). Under reduced motion every transition is applied instantly
+ * (14.6).
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -47,7 +55,7 @@ import {
   type StationDir,
   type StationId,
 } from '../lib/stations.js';
-import type { PanBounds } from '../lib/pan.js';
+import { fitScale, type Offset, type Viewport } from '../lib/pan.js';
 import { usePan } from './usePan.js';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion.js';
 import { StationFrame } from './StationFrame.js';
@@ -77,13 +85,36 @@ function stationControls(id: StationId) {
   }
 }
 
-/** Zoom scale applied to the world when a station is focused. */
+/** Zoom scale applied to the world when a station is focused (> homeScale). */
 const FOCUS_SCALE = 1.6;
+
+/**
+ * World-px breathing room added around the layout extent when computing the
+ * Home_View fit scale, so the outermost (large) machines are not clipped at the
+ * viewport edges. Roughly a station half-size at the compact layout.
+ */
+const FIT_MARGIN = 360;
+
+/** Maximum Home_View scale: never zoom the overview in past 1:1. */
+const HOME_MAX_SCALE = 1;
+
+/**
+ * World-px radius around the title that the magnetic snap treats as "Home".
+ * Generously large so a release anywhere near the centre settles on Home
+ * rather than a station.
+ */
+const HOME_THRESHOLD = 220;
+
+/** Fixed pan step (world px) for a single arrow-key press (Requirement 4.1). */
+const ARROW_STEP = 120;
 
 /** Framer Motion spring used for the zoom transition (motion allowed). */
 const ZOOM_SPRING = { type: 'spring', stiffness: 220, damping: 30 } as const;
 
-/** Arrow-hint icon for each compass direction (Requirement 1.3). */
+/** A pointer that moves less than this many px between down and up is a click. */
+const CLICK_MOVE_THRESHOLD = 5;
+
+/** Arrow-hint icon for each compass direction (Requirement 1.6). */
 const DIR_ARROW: Record<StationDir, LucideIcon> = {
   left: ArrowLeft,
   up: ArrowUp,
@@ -113,20 +144,6 @@ const HOW_IT_WORKED: Record<StationId, string> = {
     'A sorting machine read one column of every card and dropped each card into a bin by its value. Running the deck through once per column put thousands of cards into order.',
 };
 
-/** Derive the pan bounds from the station layout (Requirement 1.8). */
-function boundsFromLayout(stations: readonly StationDef[]): PanBounds {
-  const extent = layoutExtent(stations);
-  // The centering offset for a station at world position p is -p, so the
-  // reachable offset range is the negated extent. Panning is thus limited to
-  // the span of the outermost stations — no empty space beyond them.
-  return {
-    minX: -extent.maxX,
-    maxX: -extent.minX,
-    minY: -extent.maxY,
-    maxY: -extent.minY,
-  };
-}
-
 export interface RoomProps {
   /** The stations to place on the canvas. Defaults to the layout constant. */
   stations?: readonly StationDef[];
@@ -134,18 +151,14 @@ export interface RoomProps {
 
 export function Room({ stations = STATIONS }: RoomProps) {
   const reducedMotion = usePrefersReducedMotion();
-  const bounds = useMemo(() => boundsFromLayout(stations), [stations]);
-  const { offset, scale, bind, panTo, nudge } = usePan(bounds, reducedMotion);
 
-  // Track the Room viewport size so the mini-map can draw a correctly-scaled
-  // rectangle for the part of the world currently in view (Requirement 3.3).
-  // The Room fills the window, so the window inner size is the viewport size.
-  const [viewport, setViewport] = useState<{ width: number; height: number }>(
-    () => ({
-      width: typeof window === 'undefined' ? 0 : window.innerWidth,
-      height: typeof window === 'undefined' ? 0 : window.innerHeight,
-    }),
-  );
+  // Track the Room viewport size so the Home_View fit scale and the mini-map
+  // viewport rectangle both follow resizes (Requirements 1.5, 3.3). The Room
+  // fills the window, so the window inner size is the viewport size.
+  const [viewport, setViewport] = useState<Viewport>(() => ({
+    width: typeof window === 'undefined' ? 0 : window.innerWidth,
+    height: typeof window === 'undefined' ? 0 : window.innerHeight,
+  }));
   useEffect(() => {
     const onResize = () =>
       setViewport({ width: window.innerWidth, height: window.innerHeight });
@@ -155,48 +168,93 @@ export function Room({ stations = STATIONS }: RoomProps) {
 
   const [focusedId, setFocusedId] = useState<StationId | null>(null);
 
+  const extent = useMemo(() => layoutExtent(stations), [stations]);
+
+  // Home_View = fit the whole compact room (grown by a station half-size) into
+  // the viewport, capped at 1:1 (Requirement 1.5). The home transform centres
+  // the title: offset = -TITLE_POS * homeScale (TITLE_POS is the origin).
+  const homeScale = useMemo(
+    () => fitScale(extent, viewport, FIT_MARGIN, HOME_MAX_SCALE),
+    [extent, viewport],
+  );
+  const homeOffset = useMemo<Offset>(
+    () => ({ x: -TITLE_POS.x * homeScale, y: -TITLE_POS.y * homeScale }),
+    [homeScale],
+  );
+
+  // The live world transform (drag + snap-on-release easing) comes from usePan;
+  // `onSnap` reports the magnetic snap result so focusedId tracks the view.
+  const { offset, scale, bind, panTo } = usePan({
+    stations,
+    titlePos: TITLE_POS,
+    extent,
+    viewport,
+    homeScale,
+    focusScale: FOCUS_SCALE,
+    homeThreshold: HOME_THRESHOLD,
+    reducedMotion,
+    onSnap: (id) => setFocusedId(id),
+  });
+
+  // Centering offset for a station at `focusScale`: offset = -pos * scale so the
+  // station lands at the viewport centre.
+  const stationOffset = useCallback(
+    (s: StationDef): Offset => ({
+      x: -s.pos.x * FOCUS_SCALE,
+      y: -s.pos.y * FOCUS_SCALE,
+    }),
+    [],
+  );
+
+  // Ease to a focused station and mark it focused (tap / Enter / mini-map).
+  const openStation = useCallback(
+    (id: StationId) => {
+      const s = stations.find((st) => st.id === id);
+      if (!s) return;
+      setFocusedId(id);
+      panTo(stationOffset(s), FOCUS_SCALE);
+    },
+    [stations, panTo, stationOffset],
+  );
+
+  // Ease back to the Home_View and clear focus (blank-click / Escape / hidden
+  // Back_To_Room_Control).
+  const goHome = useCallback(() => {
+    setFocusedId(null);
+    panTo(homeOffset, homeScale);
+  }, [panTo, homeOffset, homeScale]);
+
   // Roving-tabindex group over the station overview tiles: exactly one tile is
   // tabbable (`tabIndex={0}`) at a time and the others are `-1`, so Tab reaches
   // the station group once and arrow keys roam within it (Requirement 4.3).
   const [activeStationIndex, setActiveStationIndex] = useState(0);
   const stationRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  const focusedStation = useMemo(
-    () => stations.find((s) => s.id === focusedId) ?? null,
-    [stations, focusedId],
-  );
-
-  // The view is "centred on the title" when the offset is at the origin and no
-  // station is focused — that is when we show the directional arrow hints (1.3).
-  const centredOnTitle =
+  // The view rests at the Home_View when no station is focused and the live
+  // offset is at (or essentially at) the home offset — that is when we show the
+  // directional arrow hints (Requirement 1.6).
+  const atHome =
     focusedId === null &&
-    Math.abs(offset.x - TITLE_POS.x) < 1 &&
-    Math.abs(offset.y - TITLE_POS.y) < 1;
-
-  const openStation = useCallback((id: StationId) => {
-    setFocusedId(id);
-  }, []);
-
-  const backToOverview = useCallback(() => {
-    setFocusedId(null);
-  }, []);
+    Math.abs(offset.x - homeOffset.x) < 1 &&
+    Math.abs(offset.y - homeOffset.y) < 1;
 
   // Focusing a station overview tile makes it the active roving member and eases
-  // the view toward that station so the focused station is visible (4.3). The
-  // station centres at offset -pos under scale 1 in overview.
+  // the view toward that station so the focused station is visible (4.3). We do
+  // not change focusedId here (focus-follow vs. open are distinct); the view
+  // simply drifts toward the tile the keyboard is on.
   const onStationFocus = useCallback(
     (index: number) => {
       setActiveStationIndex(index);
       if (focusedId !== null) return; // zoomed view owns the transform
       const s = stations[index];
-      if (s) panTo({ x: -s.pos.x, y: -s.pos.y });
+      if (s) panTo({ x: -s.pos.x * homeScale, y: -s.pos.y * homeScale }, homeScale);
     },
-    [stations, focusedId, panTo],
+    [stations, focusedId, panTo, homeScale],
   );
 
   // Arrow keys on a focused station move focus to the spatially nearest station
   // in that direction (roving tabindex). We stop propagation so the canvas pan
-  // handler does not also nudge the view on the same key press.
+  // handler does not also pan the view on the same key press.
   const onStationKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
       const dir: NavDir | null =
@@ -221,48 +279,106 @@ export function Room({ stations = STATIONS }: RoomProps) {
     [stations],
   );
 
-  // World transform target: the live pan offset in overview, or the station-
-  // centring zoom when focused. Centring a station at world pos p under scale s
-  // needs offset -p*s so the station lands at the viewport centre.
-  const worldAnimate = focusedStation
-    ? {
-        x: -focusedStation.pos.x * FOCUS_SCALE,
-        y: -focusedStation.pos.y * FOCUS_SCALE,
-        scale: FOCUS_SCALE,
-      }
-    : { x: offset.x, y: offset.y, scale: 1 };
+  // World transform target: the live pan offset/scale from usePan, which covers
+  // the Home_View, drag + snap-on-release, station zoom, and programmatic panTo.
+  const worldAnimate = { x: offset.x, y: offset.y, scale };
 
-  // Spring the zoom when motion is allowed; apply instantly under reduced
-  // motion (2.4). During overview panning we want the world to track the drag
-  // with no lag, so there we also use an instant transition.
+  // Spring the zoom when a station is focused and motion is allowed; otherwise
+  // (Home_View, panning, reduced motion) apply the transform instantly so the
+  // world tracks usePan's live offset with no competing animation (2.4, 14.6).
   const worldTransition =
-    reducedMotion || focusedId === null ? { duration: 0 } : ZOOM_SPRING;
+    focusedId !== null && !reducedMotion ? ZOOM_SPRING : { duration: 0 };
 
+  // Arrow-key panning (Requirement 4.1): pan a fixed step via the clamped panTo
+  // so a single press observably moves the view in its direction and stays put.
   const onCanvasKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      if (focusedId !== null) return; // arrow panning only in overview
-      switch (e.key) {
-        case 'ArrowLeft':
-          e.preventDefault();
-          nudge('left');
-          break;
-        case 'ArrowRight':
-          e.preventDefault();
-          nudge('right');
-          break;
-        case 'ArrowUp':
-          e.preventDefault();
-          nudge('up');
-          break;
-        case 'ArrowDown':
-          e.preventDefault();
-          nudge('down');
-          break;
-        default:
-          break;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        goHome();
+        return;
       }
+      if (focusedId !== null) return; // arrow panning only at Home
+      const delta =
+        e.key === 'ArrowLeft'
+          ? { x: ARROW_STEP, y: 0 }
+          : e.key === 'ArrowRight'
+            ? { x: -ARROW_STEP, y: 0 }
+            : e.key === 'ArrowUp'
+              ? { x: 0, y: ARROW_STEP }
+              : e.key === 'ArrowDown'
+                ? { x: 0, y: -ARROW_STEP }
+                : null;
+      if (delta === null) return;
+      e.preventDefault();
+      panTo({ x: offset.x + delta.x, y: offset.y + delta.y }, scale);
     },
-    [focusedId, nudge],
+    [focusedId, goHome, panTo, offset, scale],
+  );
+
+  // Escape anywhere in the Room returns to the Home_View (2.4), even when focus
+  // is inside a focused station's panel (so the canvas keydown would not fire).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && focusedId !== null) {
+        e.preventDefault();
+        goHome();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [focusedId, goHome]);
+
+  // ----- Blank-canvas click → Home (1.17, 1.18). -----
+  //
+  // We record the pointer-down screen position on the canvas and, on pointer-up,
+  // treat the interaction as a click only if the pointer moved < 5 px (a drag of
+  // ≥ 5 px is a pan and must never recentre). A click counts only when it lands
+  // on blank room space — the canvas, the world, the title, or an arrow hint —
+  // not on a station illustration/button or a focused station's controls panel.
+  const pointerDownPos = useRef<Offset | null>(null);
+
+  const isBlankTarget = useCallback((target: EventTarget | null): boolean => {
+    if (!(target instanceof Element)) return false;
+    // Inside a station tile or its focused panel → not blank room space.
+    if (target.closest('.station-frame')) return false;
+    return (
+      target.closest('.room__canvas') !== null ||
+      target.closest('.room__world') !== null ||
+      target.closest('.room__title') !== null ||
+      target.closest('.room__hints') !== null
+    );
+  }, []);
+
+  const onCanvasPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      pointerDownPos.current = { x: e.clientX, y: e.clientY };
+      bind.onPointerDown?.(e);
+    },
+    [bind],
+  );
+
+  const onCanvasPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      bind.onPointerUp?.(e);
+      const start = pointerDownPos.current;
+      pointerDownPos.current = null;
+      if (!start) return;
+      const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      // A drag of ≥ 5 px is a pan, handled by usePan's snap-on-release (1.18).
+      if (moved >= CLICK_MOVE_THRESHOLD) return;
+      // A click on blank room space returns to the Home_View (1.17).
+      if (focusedId !== null && isBlankTarget(e.target)) goHome();
+    },
+    [bind, focusedId, isBlankTarget, goHome],
+  );
+
+  const onCanvasPointerCancel = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      pointerDownPos.current = null;
+      bind.onPointerCancel?.(e);
+    },
+    [bind],
   );
 
   return (
@@ -273,7 +389,11 @@ export function Room({ stations = STATIONS }: RoomProps) {
         aria-label="Punchline room: pan to explore the machines"
         tabIndex={0}
         onKeyDown={onCanvasKeyDown}
-        {...bind}
+        style={bind.style}
+        onPointerDown={onCanvasPointerDown}
+        onPointerMove={bind.onPointerMove}
+        onPointerUp={onCanvasPointerUp}
+        onPointerCancel={onCanvasPointerCancel}
       >
         <motion.div
           className="room__world"
@@ -287,7 +407,7 @@ export function Room({ stations = STATIONS }: RoomProps) {
             style={{ left: TITLE_POS.x, top: TITLE_POS.y }}
           >
             <span className="room__title-text">punchline</span>
-            {centredOnTitle && (
+            {atHome && (
               <ul className="room__hints" aria-label="Directions to the machines">
                 {stations.map((s) => {
                   const Arrow = DIR_ARROW[s.dir];
@@ -316,7 +436,7 @@ export function Room({ stations = STATIONS }: RoomProps) {
                 def={s}
                 focused={focusedId === s.id}
                 onOpen={() => openStation(s.id)}
-                onBack={backToOverview}
+                onBack={goHome}
                 howItWorked={HOW_IT_WORKED[s.id]}
                 overviewTabIndex={i === activeStationIndex ? 0 : -1}
                 overviewRef={(el) => {
@@ -332,28 +452,31 @@ export function Room({ stations = STATIONS }: RoomProps) {
         </motion.div>
       </div>
 
-      {/* Jump back to the overview centre from anywhere while panning. */}
-      {focusedId === null && !centredOnTitle && (
-        <button
-          type="button"
-          className="room__recenter"
-          onClick={() => panTo({ x: TITLE_POS.x, y: TITLE_POS.y })}
-        >
-          Back to centre
-        </button>
-      )}
-
       {/* Mini-map overview + jump-to (Requirement 3). It receives the live pan
-          offset so its viewport box tracks during a pan, and a jump handler
-          that eases the view to the selected station via the pan controller. */}
+          offset/scale so its viewport box tracks during a pan. Its `onJump`
+          hands Room the station's centering offset (`-pos * scale`); Room maps
+          that back to the station and focuses + zooms it like opening it, so a
+          mini-map jump behaves like a tap. MiniMap's one-argument `onJump`
+          contract is unchanged. */}
       <MiniMap
         stations={stations}
         offset={offset}
         scale={scale}
         viewport={viewport}
         onJump={(target) => {
-          setFocusedId(null);
-          panTo(target);
+          // target = -pos * scale, so the station's world position is
+          // -target / scale. Match it to a station and open (focus + zoom) it.
+          const s = scale !== 0 ? scale : 1;
+          const wx = -target.x / s;
+          const wy = -target.y / s;
+          const hit = stations.find(
+            (st) => Math.abs(st.pos.x - wx) < 0.5 && Math.abs(st.pos.y - wy) < 0.5,
+          );
+          if (hit) {
+            openStation(hit.id);
+          } else {
+            panTo(target);
+          }
         }}
       />
     </div>

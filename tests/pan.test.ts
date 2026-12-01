@@ -3,9 +3,11 @@
  * Property-based tests for src/lib/pan.ts
  * Feature: punchline-room
  *
- * Covers design Correctness Properties 8 and 9:
+ * Covers design Correctness Properties 8–11:
  *  - Property 8: clampOffset keeps the offset within bounds plus the elastic range.
  *  - Property 9: clampOffset is idempotent at rest and nearestInBounds is a projection.
+ *  - Property 10: snapTarget always lands on a station-or-home within the room bounds.
+ *  - Property 11: fitScale fits the layout extent within the viewport (scale <= maxScale).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -174,5 +176,208 @@ describe('Property 9: clamp is idempotent at rest and nearestInBounds is a proje
       expect(clampOffset(c, b, 0)).toEqual(c);
       expect(nearestInBounds(c, b)).toEqual(c);
     }
+  });
+});
+
+// ── Property 10 ───────────────────────────────────────────────────────────────
+
+import {
+  boundsAt,
+  fitScale,
+  snapTarget,
+  type Viewport,
+} from '../src/lib/pan.js';
+import {
+  STATIONS,
+  TITLE_POS,
+  layoutExtent,
+  type StationDef,
+  type StationId,
+} from '../src/lib/stations.js';
+
+/** A positive, finite viewport size on both axes. */
+const viewportArb: fc.Arbitrary<Viewport> = fc.record({
+  width: fc.double({ min: 1, max: 1e4, noNaN: true, noDefaultInfinity: true }),
+  height: fc.double({ min: 1, max: 1e4, noNaN: true, noDefaultInfinity: true }),
+});
+
+/** A positive, finite scale in a sensible zoom range. */
+const scaleArb: fc.Arbitrary<number> = fc.double({
+  min: 0.05,
+  max: 4,
+  noNaN: true,
+  noDefaultInfinity: true,
+});
+
+/** A finite world position for arbitrary station sets. */
+const posArb: fc.Arbitrary<{ x: number; y: number }> = fc.record({
+  x: fc.double({ min: -5000, max: 5000, noNaN: true, noDefaultInfinity: true }),
+  y: fc.double({ min: -5000, max: 5000, noNaN: true, noDefaultInfinity: true }),
+});
+
+const STATION_IDS: readonly StationId[] = [
+  'keypunch',
+  'reader',
+  'stack',
+  'tape',
+  'printer',
+  'sorter',
+];
+
+/**
+ * A non-empty set of stations with distinct ids. Either the real STATIONS
+ * layout or a small arbitrary set drawn from the valid StationId union, so the
+ * property exercises both the shipped layout and off-nominal placements.
+ */
+const stationsArb: fc.Arbitrary<readonly StationDef[]> = fc.oneof(
+  fc.constant(STATIONS),
+  fc
+    .uniqueArray(fc.constantFrom(...STATION_IDS), { minLength: 1, maxLength: 6 })
+    .chain((ids) =>
+      fc.tuple(...ids.map(() => posArb)).map((positions) =>
+        ids.map(
+          (id, i): StationDef => ({
+            id,
+            label: id,
+            dir: 'right',
+            pos: positions[i]!,
+          }),
+        ),
+      ),
+    ),
+);
+
+describe('Property 10: snap always lands on a station-or-home within bounds', () => {
+  // Feature: punchline-room, Property 10
+  // Validates: Requirements 1.12, 1.15, 1.16
+  it('returns a valid focus (station id or home) and an in-bounds offset at the target scale', () => {
+    fc.assert(
+      fc.property(
+        offsetArb,
+        scaleArb,
+        stationsArb,
+        scaleArb, // homeScale
+        scaleArb, // focusScale
+        fc.double({ min: 0, max: 5000, noNaN: true, noDefaultInfinity: true }), // homeThreshold
+        viewportArb,
+        (offset, scale, stations, homeScale, focusScale, homeThreshold, viewport) => {
+          const extent = layoutExtent(stations);
+          const result = snapTarget({
+            offset,
+            scale,
+            stations,
+            titlePos: TITLE_POS,
+            extent,
+            viewport,
+            homeScale,
+            focusScale,
+            homeThreshold,
+          });
+
+          const validIds = new Set(stations.map((s) => s.id));
+
+          // focusedId is either home (null) or one of the provided stations.
+          if (result.focusedId === null) {
+            expect(result.scale).toBe(homeScale);
+          } else {
+            expect(validIds.has(result.focusedId)).toBe(true);
+            expect(result.scale).toBe(focusScale);
+          }
+
+          // The returned offset lies within the room bounds at the returned scale.
+          const bounds = boundsAt(extent, result.scale);
+          expect(isWithinBounds(result.offset, bounds)).toBe(true);
+
+          // The offset is finite on both axes.
+          expect(Number.isFinite(result.offset.x)).toBe(true);
+          expect(Number.isFinite(result.offset.y)).toBe(true);
+        },
+      ),
+      { numRuns: RUNS },
+    );
+  });
+});
+
+// ── Property 11 ───────────────────────────────────────────────────────────────
+
+describe('Property 11: fitScale fits the padded extent within the viewport and is <= maxScale', () => {
+  /** A layout extent with minX <= maxX and minY <= maxY (may be zero-size). */
+  const extentArb = fc
+    .record({ a: finite(), b: finite(), c: finite(), d: finite() })
+    .map(({ a, b, c, d }) => ({
+      minX: Math.min(a, b),
+      maxX: Math.max(a, b),
+      minY: Math.min(c, d),
+      maxY: Math.max(c, d),
+    }));
+
+  const marginArb: fc.Arbitrary<number> = fc.double({
+    min: 0,
+    max: 1e4,
+    noNaN: true,
+    noDefaultInfinity: true,
+  });
+
+  const maxScaleArb: fc.Arbitrary<number> = fc.double({
+    min: 1e-3,
+    max: 8,
+    noNaN: true,
+    noDefaultInfinity: true,
+  });
+
+  // Feature: punchline-room, Property 11
+  // Validates: Requirements 1.5
+  it('returns a positive scale <= maxScale whose padded extent fits the viewport', () => {
+    fc.assert(
+      fc.property(
+        extentArb,
+        viewportArb,
+        marginArb,
+        maxScaleArb,
+        (extent, viewport, margin, maxScale) => {
+          const scale = fitScale(extent, viewport, margin, maxScale);
+
+          // Positive, finite, and never zoomed past maxScale.
+          expect(Number.isFinite(scale)).toBe(true);
+          expect(scale).toBeGreaterThan(0);
+          expect(scale).toBeLessThanOrEqual(maxScale + 1e-9);
+
+          // Reconstruct the padded world size exactly as fitScale does.
+          const worldWidth = extent.maxX - extent.minX + 2 * margin;
+          const worldHeight = extent.maxY - extent.minY + 2 * margin;
+
+          // Relative epsilon tolerant of large world coordinates.
+          const eps = (v: number) => 1e-6 * (1 + Math.abs(v));
+
+          // A padded axis only constrains the fit when its size is positive
+          // (fitScale skips a non-positive denominator); then the scaled size
+          // must fit within that viewport dimension.
+          if (worldWidth > 0) {
+            expect(worldWidth * scale).toBeLessThanOrEqual(
+              viewport.width + eps(viewport.width),
+            );
+          }
+          if (worldHeight > 0) {
+            expect(worldHeight * scale).toBeLessThanOrEqual(
+              viewport.height + eps(viewport.height),
+            );
+          }
+
+          // Binding-axis equality: when the result is below maxScale, the scale
+          // was set by a fitting axis, so that axis is filled exactly.
+          if (scale < maxScale - 1e-9) {
+            const fitsWidth =
+              worldWidth > 0 &&
+              Math.abs(worldWidth * scale - viewport.width) <= eps(viewport.width);
+            const fitsHeight =
+              worldHeight > 0 &&
+              Math.abs(worldHeight * scale - viewport.height) <=
+                eps(viewport.height);
+            expect(fitsWidth || fitsHeight).toBe(true);
+          }
+        },
+      ),
+      { numRuns: RUNS },
+    );
   });
 });

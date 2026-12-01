@@ -77,7 +77,28 @@ const { motionMock } = vi.hoisted(() => {
 vi.mock('framer-motion', motionMock);
 
 import { Room } from '../src/components/Room.js';
-import { STATIONS } from '../src/lib/stations.js';
+import { STATIONS, layoutExtent } from '../src/lib/stations.js';
+import { fitScale } from '../src/lib/pan.js';
+
+/**
+ * Room constants mirrored from `Room.tsx` so the tests can assert the *exact*
+ * Home_View fit scale the Room computes. These are internal constants in the
+ * component (not exported), so they are duplicated here deliberately; if they
+ * change in the Room the matching assertion below is what flags it.
+ *   - FIT_MARGIN: world-px breathing room added around the layout extent before
+ *     fitting the room to the viewport (a station half-size).
+ *   - HOME_MAX_SCALE: the Home_View never zooms in past 1:1.
+ */
+const FIT_MARGIN = 360;
+const HOME_MAX_SCALE = 1;
+
+/** The jsdom default viewport, which the Room reads from `window.inner*`. */
+const VIEWPORT = { width: window.innerWidth, height: window.innerHeight };
+
+/** The Home_View fit scale, computed exactly as Room.tsx computes `homeScale`. */
+function expectedHomeScale(): number {
+  return fitScale(layoutExtent(STATIONS), VIEWPORT, FIT_MARGIN, HOME_MAX_SCALE);
+}
 
 /** Install a `matchMedia` stub reporting the given reduced-motion preference. */
 function mockMatchMedia(reduce: boolean): void {
@@ -128,9 +149,59 @@ function readTransition(container: HTMLElement): Record<string, unknown> {
   return raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
 }
 
-/** The focusable pan canvas (keyboard pan target). */
+/** The focusable pan canvas (keyboard pan target, and blank-space click target). */
 function getCanvas(): HTMLElement {
   return screen.getByRole('application', { name: /pan to explore/i });
+}
+
+/** The visually hidden "Back to room" control inside the open station panel. */
+function getBackToRoom(): HTMLElement {
+  return screen.getByRole('button', { name: /back to room/i });
+}
+
+/**
+ * Dispatch a pointer event that actually carries `clientX`/`clientY`.
+ *
+ * jsdom (v25) does not implement the `PointerEvent` constructor, so Testing
+ * Library's `fireEvent.pointer*` falls back to a bare `Event` that drops the
+ * coordinate init — meaning `e.clientX` reads back `undefined` and the Room's
+ * <5px-vs-drag travel math would see `NaN`. A `MouseEvent` *is* implemented and
+ * preserves `clientX`/`clientY`, and React dispatches its synthetic
+ * `onPointerDown`/`onPointerMove`/`onPointerUp` from the native
+ * `pointerdown`/`pointermove`/`pointerup` event *types* regardless of the
+ * concrete event class. So a `MouseEvent` retyped as a pointer event both fires
+ * the Room's pointer handlers and delivers the coordinates the travel check
+ * needs. `pointerId` is unused by the Room's threshold logic (usePan only feeds
+ * it to the jsdom-absent `setPointerCapture`), so it is omitted here.
+ */
+function firePointer(
+  el: HTMLElement,
+  type: 'pointerdown' | 'pointermove' | 'pointerup',
+  clientX: number,
+  clientY: number,
+): void {
+  fireEvent(
+    el,
+    new MouseEvent(type, { bubbles: true, cancelable: true, clientX, clientY }),
+  );
+}
+
+/**
+ * Open a station by clicking its overview tile, wrapped in a synchronous rAF so
+ * the zoom ease settles to its committed focus transform within the test. On
+ * return the station's controls panel (an accessible region) is mounted and the
+ * view has settled at the focus zoom. Returns the opened station def.
+ */
+function openStationTile(id: string) {
+  const def = STATIONS.find((s) => s.id === id);
+  if (!def) throw new Error(`no station ${id}`);
+  withSyncRaf(() =>
+    fireEvent.click(screen.getByRole('button', { name: `Open ${def.label}` })),
+  );
+  // The Room marks the station focused synchronously on click, so its panel is
+  // mounted immediately; the easing (flushed above) only drives the transform.
+  expect(screen.getByRole('region', { name: def.label })).toBeTruthy();
+  return def;
 }
 
 /**
@@ -191,9 +262,22 @@ describe('Room overview (Requirements 1.1, 1.2)', () => {
   it('centers the initial view on the title and shows the direction hints', () => {
     const { container } = render(<Room />);
 
-    // The title is present and the view starts centered on it (offset origin).
+    // The title is present and the Home_View starts centered on it (offset
+    // origin, since the title sits at the world origin).
     expect(screen.getByText('punchline')).toBeTruthy();
-    expect(readAnimate(container)).toEqual({ x: 0, y: 0, scale: 1 });
+    const animate = readAnimate(container);
+    expect(animate.x).toBe(0);
+    expect(animate.y).toBe(0);
+    // Home_View fits the whole compact room into the viewport, so the initial
+    // scale is exactly the fit-to-viewport scale, computed the same way Room
+    // does (layout extent grown by FIT_MARGIN, capped at 1:1) (Requirement 1.5).
+    const fit = expectedHomeScale();
+    expect(animate.scale).toBeCloseTo(fit, 10);
+    // The compact room is larger than the jsdom viewport, so fitting it zooms
+    // out: the scale is a positive value strictly below 1:1, confirming the
+    // whole room is scaled to fit rather than shown at native size.
+    expect(animate.scale).toBeGreaterThan(0);
+    expect(animate.scale).toBeLessThan(1);
 
     // Being centered on the title is what reveals the directional arrow hints.
     expect(
@@ -301,5 +385,166 @@ describe('Reduced motion applies the transform without transition (Requirement 2
     const transition = readTransition(container);
     expect(transition.type).toBe('spring');
     expect(transition.duration).toBeUndefined();
+  });
+});
+
+describe('Home_View fits the room to the viewport (Requirement 1.5)', () => {
+  it('starts at the title-centered offset and the computed fit scale', () => {
+    const { container } = render(<Room />);
+
+    // The Home_View centers on the "punchline" title (world origin), so both
+    // offset axes are zero, and the scale is exactly the fit-to-viewport scale
+    // computed the way Room does: the layout extent grown by a station
+    // half-size (FIT_MARGIN) fit into the viewport, capped at 1:1.
+    const animate = readAnimate(container);
+    const fit = expectedHomeScale();
+    expect(animate.x).toBe(0);
+    expect(animate.y).toBe(0);
+    expect(animate.scale).toBeCloseTo(fit, 10);
+
+    // The fit scale is a real "fit to screen": positive, no larger than 1:1,
+    // and (because the compact room is bigger than the jsdom viewport) strictly
+    // below 1, i.e. the whole room is zoomed out to fit on screen at once.
+    expect(fit).toBeGreaterThan(0);
+    expect(fit).toBeLessThanOrEqual(HOME_MAX_SCALE);
+    expect(fit).toBeLessThan(1);
+  });
+});
+
+describe('Blank-space click returns to the Home_View (Requirements 1.17, 1.18)', () => {
+  it('a click (<5px move) on blank room space after opening a station returns home and clears focus', () => {
+    const { container } = render(<Room />);
+    const canvas = getCanvas();
+
+    // Open a station: focus is set and the view zooms in past 1:1.
+    const tape = openStationTile('tape');
+    expect(screen.getByRole('region', { name: tape.label })).toBeTruthy();
+    expect(readAnimate(container).scale).toBeGreaterThan(1);
+
+    // A click on blank room space (the canvas background, not a station) with
+    // the pointer moving < 5px between down and up is treated as a click and
+    // returns the view to the Home_View, clearing the focused station (1.17).
+    // (3px of travel is below the 5px threshold.)
+    withSyncRaf(() => {
+      firePointer(canvas, 'pointerdown', 200, 200);
+      firePointer(canvas, 'pointerup', 202, 203);
+    });
+
+    // Focus cleared: the station panel unmounts and its overview tile is back.
+    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: `Open ${tape.label}` }),
+    ).toBeTruthy();
+
+    // And the world is back at the Home_View transform.
+    const animate = readAnimate(container);
+    expect(animate.x).toBeCloseTo(0, 6);
+    expect(animate.y).toBeCloseTo(0, 6);
+    expect(animate.scale).toBeCloseTo(expectedHomeScale(), 6);
+  });
+
+  it('a drag (>=5px move) does NOT trigger the blank-click-to-home', () => {
+    const { container } = render(<Room />);
+    const canvas = getCanvas();
+
+    const tape = openStationTile('tape');
+    const focusedScale = readAnimate(container).scale;
+    expect(focusedScale).toBeGreaterThan(1);
+
+    // A pointer interaction that moves >= 5px between down and up is a pan drag,
+    // not a click, so it must NOT recenter to the Home_View (1.18). The Room's
+    // blank-click handler measures the pointer travel and bails out for a drag;
+    // that decision is synchronous on pointerup and does not depend on the
+    // snap-on-release easing settling, so no rAF flush is needed here (flushing
+    // the focused-drag spring synchronously would recurse without bound).
+    // The pointer travels 50px (hypot(40, 30)), well over the 5px threshold.
+    firePointer(canvas, 'pointerdown', 100, 100);
+    firePointer(canvas, 'pointermove', 140, 130);
+    firePointer(canvas, 'pointerup', 140, 130);
+
+    // The station stays focused (the drag did not return home): its panel is
+    // still mounted and the overview tile has not reappeared.
+    expect(screen.getByRole('region', { name: tape.label })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: `Open ${tape.label}` }),
+    ).toBeNull();
+  });
+});
+
+describe('Escape returns to the Home_View (Requirement 2.4)', () => {
+  it('pressing Escape while a station is open returns home and clears focus', () => {
+    const { container } = render(<Room />);
+
+    const tape = openStationTile('tape');
+    expect(screen.getByRole('region', { name: tape.label })).toBeTruthy();
+    expect(readAnimate(container).scale).toBeGreaterThan(1);
+
+    // Escape anywhere in the Room returns the view to the Home_View (2.4). The
+    // Room listens on window, so dispatch there to match a real key press that
+    // could land while focus is inside the open panel.
+    withSyncRaf(() => fireEvent.keyDown(window, { key: 'Escape' }));
+
+    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: `Open ${tape.label}` }),
+    ).toBeTruthy();
+
+    const animate = readAnimate(container);
+    expect(animate.x).toBeCloseTo(0, 6);
+    expect(animate.y).toBeCloseTo(0, 6);
+    expect(animate.scale).toBeCloseTo(expectedHomeScale(), 6);
+  });
+});
+
+describe('Visually hidden Back to room control (Requirements 2.2, 2.3)', () => {
+  it('exposes a visually hidden "Back to room" button that returns home when activated', () => {
+    const { container } = render(<Room />);
+
+    const tape = openStationTile('tape');
+
+    // The Back_To_Room_Control is in the accessibility tree (queryable by role
+    // and name) and visually hidden via the `.visually-hidden` utility class,
+    // so keyboard and screen-reader users can reach it while pointer users use
+    // blank-click / Escape (2.2).
+    const back = getBackToRoom();
+    expect(back).toBeTruthy();
+    expect(back.classList.contains('visually-hidden')).toBe(true);
+
+    // Activating it returns the view to the Home_View and clears focus (2.3).
+    withSyncRaf(() => fireEvent.click(back));
+
+    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: `Open ${tape.label}` }),
+    ).toBeTruthy();
+    const animate = readAnimate(container);
+    expect(animate.x).toBeCloseTo(0, 6);
+    expect(animate.y).toBeCloseTo(0, 6);
+    expect(animate.scale).toBeCloseTo(expectedHomeScale(), 6);
+  });
+});
+
+describe('Opening a station zooms to and mounts its panel (Requirement 2.1)', () => {
+  it('mounts the station region and zooms to the focus scale', () => {
+    const { container } = render(<Room />);
+
+    // Before opening: no panel, and the view is at the Home_View fit scale.
+    const tape = STATIONS.find((s) => s.id === 'tape')!;
+    expect(screen.queryByRole('region', { name: tape.label })).toBeNull();
+    expect(readAnimate(container).scale).toBeCloseTo(expectedHomeScale(), 10);
+
+    // Opening the tile mounts its controls panel (an accessible region) and
+    // zooms the view to the station focus scale (> 1, i.e. zoomed in past the
+    // fit-to-viewport Home_View) centering the station (2.1).
+    openStationTile('tape');
+    const animate = readAnimate(container);
+    // FOCUS_SCALE in Room.tsx is 1.6; assert the view zoomed in past the
+    // Home_View fit scale rather than hard-coding the exact focus scale.
+    expect(animate.scale).toBeGreaterThan(expectedHomeScale());
+    expect(animate.scale).toBeGreaterThan(1);
+    // Tape sits at the left (negative pos.x); centering it puts the world's
+    // x offset positive and larger in magnitude than the station position.
+    expect(animate.x).toBeGreaterThan(0);
+    expect(Math.abs(animate.x)).toBeGreaterThan(Math.abs(tape.pos.x));
   });
 });

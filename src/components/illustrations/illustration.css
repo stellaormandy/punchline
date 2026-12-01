@@ -11,7 +11,14 @@
   display: block;
   width: 100%;
   height: auto;
-  max-width: 320px;
+  /*
+     Large footprint so each machine is the visual hero of its region and most
+     of every station stays visible at the Home_View fit scale (Requirements
+     1.4, 5.5). At the compact layout the Home_View scale is roughly 0.6, so a
+     ~460 px world illustration renders around a third of a typical viewport's
+     smaller dimension once fit to the screen.
+  */
+  max-width: 460px;
   /* Soft shadow on the whole illustration for the flat, floating look. */
   filter: drop-shadow(0 10px 24px rgba(28, 28, 30, 0.14));
 }
