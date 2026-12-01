@@ -1,0 +1,52 @@
+- generic [ref=f2e3]:
+  - 'application "Punchline room: pan to explore the machines" [ref=f2e4]':
+    - generic:
+      - button "Open Tape drive" [ref=f2e7] [cursor=pointer]:
+        - generic [ref=f2e28]: Tape drive
+      - button "Open Tape storage" [ref=f2e31] [cursor=pointer]:
+        - generic [ref=f2e62]: Tape storage
+      - button "Open Printer" [ref=f2e65] [cursor=pointer]:
+        - generic [ref=f2e88]: Printer
+      - generic [ref=f2e89]:
+        - generic [ref=f2e90]:
+          - generic [ref=f2e91]: punchline
+          - generic [ref=f2e92]: CPU
+          - list "Directions to the machines":
+            - listitem:
+              - generic: Tape drive
+            - listitem:
+              - generic: Tape storage
+            - listitem:
+              - generic: Printer
+            - listitem:
+              - generic: Card output
+            - listitem:
+              - generic: Card stack
+            - listitem:
+              - generic: Card reader
+            - listitem:
+              - generic: Keypunch
+            - listitem:
+              - generic: Sorter
+        - button "Open CPU" [ref=f2e94] [cursor=pointer]:
+          - generic [ref=f2e114]: CPU
+      - button "Open Card output" [ref=f2e117] [cursor=pointer]:
+        - generic [ref=f2e131]: Card output
+      - button "Open Card stack" [ref=f2e134] [cursor=pointer]:
+        - generic [ref=f2e157]: Card stack
+      - button "Open Card reader" [ref=f2e160] [cursor=pointer]:
+        - generic [ref=f2e177]: Card reader
+      - button "Open Keypunch" [ref=f2e180] [cursor=pointer]:
+        - generic [ref=f2e217]: Keypunch
+      - button "Open Sorter" [ref=f2e220] [cursor=pointer]:
+        - generic [ref=f2e243]: Sorter
+  - 'navigation "Room map: jump to a machine" [ref=f2e244]':
+    - button "Jump to Tape drive" [ref=f2e245] [cursor=pointer]
+    - button "Jump to Tape storage" [ref=f2e246] [cursor=pointer]
+    - button "Jump to Printer" [ref=f2e247] [cursor=pointer]
+    - button "Jump to CPU" [ref=f2e248] [cursor=pointer]
+    - button "Jump to Card output" [ref=f2e249] [cursor=pointer]
+    - button "Jump to Card stack" [ref=f2e250] [cursor=pointer]
+    - button "Jump to Card reader" [ref=f2e251] [cursor=pointer]
+    - button "Jump to Keypunch" [ref=f2e252] [cursor=pointer]
+    - button "Jump to Sorter" [ref=f2e253] [cursor=pointer]

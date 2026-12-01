@@ -2,37 +2,46 @@
 
 ## Introduction
 
-Punchline Room redesigns the Punchline app's navigation as a single explorable "computer room." Instead of a bottom tab bar and top segmented control, the user pans around a large canvas styled like a notebook page and visits flat, playful machine illustrations ("stations"). Each station maps to an existing capability: a keypunch for composing and punching a message into a deck, a card reader for decoding a friend's deck image, a card stack for browsing saved decks, tape drives for persistence, a printer for showing a decoded message, and a sorter for ordering the stack.
+Punchline Room redesigns the Punchline app's navigation as a single "computer room" scene. Instead of a bottom tab bar and top segmented control, the user sees flat, playful machine illustrations ("stations") arranged in one scene that scales to fit the screen, and clicks a machine to zoom into it. Each station maps to an existing capability: a keypunch for composing and punching a message into a deck, a card reader for decoding a friend's deck image, a card stack for browsing saved decks, tape drives for persistence, a printer for showing a decoded message, and a sorter for ordering the stack.
 
 This feature is a navigation and presentation layer. It reuses the existing encoding, deck, geometry, rendering, and decoding logic unchanged, and it reuses the existing Compose (Punch) flow, Card component, Keypunch animation, bottom sheet, and tap-to-learn tooltip. The decode user interface does not yet exist: the Decode and Learn pages from the earlier punchline-mvp spec were only placeholders, so the Card_Reader_Station builds the full decode experience from scratch on top of the existing image-decoding library. This feature does not change the Hollerith encoding, the shared image format, or the existing automated test suite. The feature also fixes two display bugs in the punch card rendering and adds localStorage persistence shared between the card stack and the tape drives.
 
 This experience always uses a light theme and ignores the operating system dark-mode preference, overriding the app-wide light-and-dark-mode direction for this feature only.
 
+The Room layout is a free arrangement of nine Station_Tiles positioned by fractional rectangles of the Room, replacing the earlier equal-gap bento grid. Two new Stations are added, the Tape_Storage_Station and the Card_Output_Station, and the former center "title" tile becomes the CPU_Station, which carries the "punchline" wordmark. Each Station renders a flat, hand-authored Machine_Illustration, and thin grey Data_Flow_Arrows show the connections between Stations. The Home_View is one inline SVG scene with a fixed viewBox that contains every Machine_Illustration, every Station name label, and every Data_Flow_Arrow, scaled to fit the screen and centered, so machines and arrows can never drift apart; the home view does not pan or zoom.
+
 ## Glossary
 
-- **Room**: The single pannable canvas that contains all stations and serves as the app's primary navigation surface.
-- **Station**: An interactive machine illustration placed in the Room that, when opened, exposes the controls for one capability (Keypunch, Card_Reader, Card_Stack, Tape_Drives, Printer, Sorter).
-- **Keypunch_Station**: The Station at the bottom-right that reuses the existing Compose flow to type a message and punch a new Deck.
-- **Card_Reader_Station**: The Station at the right that provides a newly built decode experience to upload and decode a friend's Deck image, using the existing image-decoding library.
+- **Room**: The single scene that contains all stations and serves as the app's primary navigation surface.
+- **Home_Scene**: The one inline-SVG element with a fixed viewBox that renders the whole Room as the Home_View, containing every Machine_Illustration, every Station name label, and every Data_Flow_Arrow positioned from the Station_Rects, and that scales to fit the screen with preserveAspectRatio "xMidYMid meet" so the scene is centered and never clipped.
+- **Station**: An interactive machine illustration placed in the Room that, when opened, exposes the controls for one capability (Keypunch, Card_Reader, Card_Stack, Tape_Drive, Tape_Storage, Printer, Sorter, Card_Output, CPU).
+- **Room_Layout**: The free arrangement of the nine Station_Tiles in the Room, in which each Station_Tile is positioned and sized by a fractional rectangle of the Room rather than by a uniform or equal-gap grid.
+- **Station_Rect**: The rectangle that defines a Station_Tile's position and size, expressed as four fractions of the Room in the range 0 to 1, where x and y are the top-left corner and w and h are the width and height, each measured as a fraction of the Room's width or height.
+- **Station_Tile**: A boxless region of the Room whose position and size are given entirely by its Station_Rect, having no visible outline, border, card background, or shadow rectangle, that contains exactly one Machine_Illustration sitting directly on the dot-grid background and that Station's name shown below the Machine_Illustration, and whose Station_Rect also defines the invisible click, tap, and keyboard-focus hit area.
+- **Focus_Ring**: The subtle visible outline shown around a Station only while that Station has keyboard focus under the `:focus-visible` condition, and not shown on mouse hover or mouse click.
+- **Machine_Illustration**: The flat, simplified, hand-authored inline-SVG illustration of a real 1960s machine rendered inside a Station_Tile, following the Machine_Palette, containing no fine detail, gradients, logos, brand names, or model numbers, and exposing its animatable parts as separate SVG groups.
+- **Machine_Palette**: The fixed color set for Machine_Illustrations, consisting of cool grey #CAD1D8, cream #F8F7F2, charcoal #545454, near-black #1B1A18, tan #E4CFB4, mid grey #B4B4B4, and signature blue #1D49A7, with punch cards rendered in tan or cream.
+- **Data_Flow_Arrow**: A thin, light grey static arrow path drawn inside the Home_Scene from the edge of one Station's Station_Rect to the edge of another that indicates how data moves between them, drawn as a straight or single-elbow line with a small attached arrowhead, always visible in the Home_View.
+- **CPU_Station**: The center Station, labelled "CPU", that carries the "punchline" wordmark, replacing the earlier center "title" tile, and that renders no directional arrow hint labels.
+- **E2E_Layout_Check**: A Playwright end-to-end check that loads the running application and, at the Home_View and at each focused Station, reads the real on-screen bounding boxes of every Machine_Illustration, every Station name label, and every Data_Flow_Arrow to verify non-overlap, visibility, and arrow-endpoint adjacency, as required by the UI-verification steering rule in tech.md.
+- **Focus_Mode**: The zoomed-in state of a single Station opened from the Home_View, in which that Station's Machine_Illustration, label, and controls are shown, from which the user returns to the Home_View.
+- **Keypunch_Station**: The Station that reuses the existing Compose flow to type a message and punch a new Deck.
+- **Card_Reader_Station**: The Station that provides a newly built decode experience to upload and decode a friend's Deck image, using the existing image-decoding library.
+- **Card_Output_Station**: The Station representing the card reader's punch side, where newly created Decks come out.
+- **Tape_Storage_Station**: The Station that represents the rack of saved tape reels and is the visual home of the persisted Saved_Decks.
 - **Reader_Illustration**: The flat, minimal card-reader machine illustration shown at the Card_Reader_Station during decoding.
 - **Tape_Reels**: The two spinning reel graphics shown at the Card_Reader_Station while a Deck image is being decoded.
 - **Then_Vs_Now_View**: The comparison panel shown after a successful decode that contrasts 1960s punch-card effort with present-day messaging, built from the existing comparison content.
-- **Card_Stack_Station**: The Station at the top-right that displays Saved_Decks as a browsable stack.
-- **Tape_Drives_Station**: The Station at the left, a tall cabinet with two reels, that represents persistence of Saved_Decks.
-- **Printer_Station**: The Station at the top that prints a decoded message line by line on a paper strip.
-- **Sorter_Station**: The Station at the bottom that reorders the Saved_Decks in the Card_Stack_Station.
+- **Card_Stack_Station**: The Station that displays Saved_Decks as a browsable stack of decks to be sorted, printed, stored, sent, or deleted.
+- **Tape_Drive_Station**: The Station rendered as a tall cabinet that reads and writes tapes and represents persistence of Saved_Decks.
+- **Printer_Station**: The Station that prints a decoded message line by line on a paper strip.
+- **Sorter_Station**: The Station that reorders the Saved_Decks in the Card_Stack_Station.
 - **Deck**: A set of one to ten punch cards produced from a message, following the existing deck rules (columns 1-72 message text, columns 73-80 sequence number, maximum 720 characters).
 - **Saved_Deck**: A Deck persisted in browser localStorage, including its message, cards, creation timestamp, and Deck_Origin.
 - **Deck_Origin**: The recorded source of a Saved_Deck, having the value "created" when the Deck was punched by the user at the Keypunch_Station or the value "received" when the Deck was decoded from a friend's image at the Card_Reader_Station.
-- **Saved_Decks_Store**: The browser localStorage collection that holds all Saved_Decks, including both "created" and "received" Decks, and is the single shared source of Saved_Decks for the Card_Stack_Station and the Tape_Drives_Station.
-- **Fit_Scale**: The scale that fits the Room's full bounding box within the viewport.
-- **Home_View**: The default Room view, centered on the "punchline" title at a Home_Scale equal to approximately 1.5 times the Fit_Scale, so that the title tile and the inner portions of the surrounding tiles are visible while the rest of the Room requires dragging to reach.
-- **Home_Scale**: The scale used by the Home_View, computed as a deterministic function of the Fit_Scale equal to the Fit_Scale multiplied by approximately 1.5.
-- **Bento_Tile**: A rounded-rectangle station tile with a generous corner radius and a soft shadow, rendered on a white or very light surface, that contains exactly one Station illustration and that Station's name.
-- **Bento_Grid**: The tightly packed arrangement of Bento_Tiles of varying sizes, with small even gaps and no empty space between tiles, that forms the visual layout of the Room.
-- **Snap_Target**: The settled view position chosen when a pan drag ends, selected by a pure function of the current pan offset and the Station layout, whose value is either the centering offset of exactly one Station or the Home_View offset, and which always lies within the Room bounds.
-- **Back_To_Room_Control**: A visually hidden control, available to keyboard and screen-reader users, that returns the view to the Home_View.
-- **Mini_Map**: A small on-screen overview and "jump to" menu that lets the user navigate directly to any Station.
+- **Saved_Decks_Store**: The browser localStorage collection that holds all Saved_Decks, including both "created" and "received" Decks, and is the single shared source of Saved_Decks for the Card_Stack_Station and the Tape_Drive_Station.
+- **Home_View**: The default Room view, in which the Home_Scene is rendered scaled to fit the screen and centered, showing every Station, every Station name label, and every Data_Flow_Arrow at once, and that does not pan or zoom.
+- **Back_To_Room_Control**: A visually hidden control, available to keyboard and screen-reader users, that returns the view from Focus_Mode to the Home_View.
 - **Reduced_Motion_Mode**: The state in which the browser reports the `prefers-reduced-motion: reduce` preference.
 - **System**: The Punchline Room feature as a whole.
 - **Card_Renderer**: The existing component and logic that renders an 80-column by 12-row punch card and its printed text.
@@ -41,82 +50,60 @@ This experience always uses a light theme and ignores the operating system dark-
 
 ## Requirements
 
-### Requirement 1: Room canvas and panning
+### Requirement 1: Room scene and Home_View
 
-**User Story:** As a curious visitor, I want to drag around a large room to find the machines, so that navigation feels like exploring rather than tapping menu items.
-
-#### Acceptance Criteria
-
-1. THE System SHALL render all Stations on a single pannable Room canvas.
-2. THE System SHALL lay out the Stations compactly so that the Room's overall bounding box extends no more than 2.5 times the viewport width and no more than 2.5 times the viewport height.
-3. THE System SHALL place the Tape_Drives_Station at the left, the Printer_Station at the top-middle, the Card_Stack_Station at the top-right, the Card_Reader_Station at the right, the Keypunch_Station at the bottom-right, the Sorter_Station at the bottom-middle, and the "punchline" title at the center of the Room.
-4. THE System SHALL render each Station illustration so that it occupies at least one third of the viewport's smaller dimension at the Home_View scale.
-5. WHEN the Room first loads, THE System SHALL display the Home_View at the Home_Scale, equal to the Fit_Scale multiplied by approximately 1.5, centered on the "punchline" title, so that the title tile and the inner portions of the adjacent tiles are visible.
-6. WHILE the Room is at the Home_View, THE System SHALL display directional arrow hints pointing toward each Station.
-7. WHEN the user drags on the Room with a mouse, THE System SHALL pan the view to follow the pointer.
-8. WHEN the user drags on the Room with touch, THE System SHALL pan the view to follow the touch point.
-9. WHEN a pan drag ends, THE System SHALL settle the view on the Snap_Target so that the nearest Station is centered in the viewport or, when the Home_View offset is the nearest, on the Home_View.
-10. WHEN a pan drag ends, THE System SHALL settle the view on exactly one of a Station-centered offset or the Home_View offset, and SHALL NOT rest at any position between those offsets or outside the Room bounds.
-11. WHEN a pan drag ends and Reduced_Motion_Mode is not active, THE System SHALL animate the view to the Snap_Target.
-12. WHEN a pan drag ends and Reduced_Motion_Mode is active, THE System SHALL move the view to the Snap_Target instantly without inertia or animation.
-13. THE System SHALL constrain the pan position to the bounds of the Room so that the view cannot move into empty space beyond the outermost Stations.
-14. WHEN the user drags the view past the Room bounds, THE System SHALL apply increasing resistance that reduces pan movement the farther the view is dragged beyond the bounds.
-15. THE System SHALL compute the Snap_Target as a pure function of the current pan offset and the Station layout, and THE Snap_Target SHALL always equal either a Station's centering offset or the Home_View offset.
-16. THE System SHALL constrain the Snap_Target to lie within the Room bounds.
-17. WHEN the user clicks or taps a blank part of the Room that is neither a Station illustration nor a Station control AND the pointer moved less than 5 pixels between pointer-down and pointer-up, THE System SHALL return the view to the Home_View.
-18. WHEN the pointer moves 5 pixels or more between pointer-down and pointer-up on a blank part of the Room, THE System SHALL treat the interaction as a pan drag rather than a click.
-19. THE System SHALL render each Station inside its own Bento_Tile drawn as a rounded rectangle with a generous corner radius and a soft shadow on a white or very light surface over the dot-grid background.
-20. THE System SHALL arrange the Bento_Tiles as a Bento_Grid that packs tightly with small even gaps and no empty space between tiles.
-21. THE System SHALL size the Bento_Tiles unequally so that the Bento_Grid is not a uniform grid of equal tiles.
-22. THE System SHALL render the Tape_Drives_Station Bento_Tile as a tall tile that spans the full left column of the Bento_Grid from top to bottom.
-23. THE System SHALL place the Printer_Station Bento_Tile in the top-middle position of the Bento_Grid.
-24. THE System SHALL place the Card_Stack_Station Bento_Tile in the top-right position of the Bento_Grid.
-25. THE System SHALL place the "punchline" title Bento_Tile in the center position of the Bento_Grid.
-26. THE System SHALL display the directional arrow hints within the center "punchline" title Bento_Tile.
-27. THE System SHALL place the Card_Reader_Station Bento_Tile in the middle-right position of the Bento_Grid.
-28. THE System SHALL place the Sorter_Station Bento_Tile in the bottom-middle position of the Bento_Grid.
-29. THE System SHALL place the Keypunch_Station Bento_Tile in the bottom-right position of the Bento_Grid.
-30. THE System SHALL render each Station illustration so that the illustration fills most of the area of its Bento_Tile.
-31. THE System SHALL display each Station name in a corner of its Bento_Tile rather than at the center of the tile.
-
-### Requirement 2: Station zoom and controls
-
-**User Story:** As a visitor, I want tapping a machine to zoom in and show its controls, so that I can use one capability at a time without leaving the room.
+**User Story:** As a curious visitor, I want to see the whole computer room at once, so that I can understand the machines and how they connect before choosing one.
 
 #### Acceptance Criteria
 
-1. WHEN the user taps a Station, THE System SHALL zoom the view to that Station and open its controls.
-2. THE System SHALL provide the Back_To_Room_Control as a visually hidden control available to keyboard and screen-reader users.
-3. WHEN the user activates the Back_To_Room_Control, THE System SHALL return the view to the Home_View.
-4. WHEN the user presses the Escape key, THE System SHALL return the view to the Home_View.
-5. WHILE Reduced_Motion_Mode is active, THE System SHALL switch between the Room view and a Station view without a zoom animation.
-6. THE System SHALL display at each Station a short "How it really worked" note describing the real 1960s machine in plain language.
-7. THE System SHALL exclude third-party trademarks and company names from every "How it really worked" note.
+1. THE System SHALL render the Home_View as one Home_Scene inline-SVG element with a single fixed viewBox.
+2. THE System SHALL lay out the Stations as a Room_Layout of nine Station_Tiles, one each for the Tape_Drive_Station, the Tape_Storage_Station, the Printer_Station, the CPU_Station, the Card_Output_Station, the Card_Stack_Station, the Card_Reader_Station, the Keypunch_Station, and the Sorter_Station.
+3. THE System SHALL position and size each Station_Tile solely from its Station_Rect, expressed as fractions of the Room, using the values: Tape_Drive_Station x 0.07, y 0.28, w 0.29, h 0.48; Tape_Storage_Station x 0.05, y 0.80, w 0.31, h 0.17; Printer_Station x 0.41, y 0.03, w 0.19, h 0.29; CPU_Station x 0.40, y 0.38, w 0.22, h 0.15; Card_Output_Station x 0.64, y 0.16, w 0.12, h 0.15; Card_Stack_Station x 0.80, y 0.07, w 0.12, h 0.29; Card_Reader_Station x 0.66, y 0.38, w 0.22, h 0.15; Keypunch_Station x 0.40, y 0.55, w 0.19, h 0.33; Sorter_Station x 0.66, y 0.59, w 0.22, h 0.21.
+4. THE System SHALL render within the Home_Scene every Machine_Illustration, every Station name label, and every Data_Flow_Arrow, positioned from the Station_Rects.
+5. THE System SHALL scale the Home_Scene to fit the screen with preserveAspectRatio "xMidYMid meet" so that the whole scene is centered and never clipped.
+6. THE System SHALL render the Home_View without panning and without zooming, so that the Home_Scene only fits to the available space.
+7. THE System SHALL render the Home_Scene on the white dot-grid background.
+8. THE System SHALL render the CPU_Station with the "punchline" wordmark and the "CPU" label only and SHALL NOT render any directional arrow hint labels within the CPU_Station or elsewhere in the Room. (Supersedes the earlier requirement to display directional arrow hints.)
+9. THE System SHALL render each Station as a boxless Station_Tile with no visible outline, border, card background, or shadow rectangle in either the Home_View or Focus_Mode, including the CPU_Station, so that each Machine_Illustration sits directly on the dot-grid background. (Supersedes the earlier requirement to draw each Station_Tile as a rounded-rectangle surface with a soft shadow.)
+10. THE System SHALL define each Station_Tile's position and size entirely from its Station_Rect fractions of the Room, so that the Room_Layout is a free fractional arrangement rather than an equal-gap grid.
+11. THE System SHALL lay out the Station_Tiles so that no two Station_Tiles overlap.
+12. THE System SHALL lay out the Station_Tiles so that every Station_Tile lies entirely within the bounds of the Room.
+13. THE System SHALL render each Machine_Illustration so that the illustration fills most of the area of its Station_Tile.
+14. THE System SHALL display each Station name as plain text below the Machine_Illustration within its Station_Tile.
+15. THE System SHALL size the click, tap, and keyboard-focus hit area of each Station equal to that Station's Station_Rect, whether or not a visible Station_Tile box is drawn.
+16. WHILE a Station has keyboard focus under the `:focus-visible` condition, THE System SHALL display the Focus_Ring around that Station.
+17. WHEN the user hovers or clicks a Station with a mouse, THE System SHALL NOT display the Focus_Ring.
 
-### Requirement 3: Mini-map and jump-to menu
+### Requirement 2: Station focus and controls
 
-**User Story:** As a visitor who does not want to drag everywhere, I want a small map to jump straight to a machine, so that I can reach any station quickly.
-
-#### Acceptance Criteria
-
-1. THE System SHALL display a Mini_Map that shows the location of each Station relative to the Room.
-2. THE System SHALL display within the Mini_Map a viewport rectangle that indicates the currently visible portion of the Room.
-3. WHEN the user selects a Station in the Mini_Map, THE System SHALL move the view to that Station.
-4. WHILE a pan is in progress, THE System SHALL update the Mini_Map to reflect the current view position.
-5. THE System SHALL pin the Mini_Map to the bottom-right corner of the viewport.
-6. THE System SHALL render the Mini_Map at a smaller size and lower visual prominence than the Station Bento_Tiles so that the Mini_Map does not overlap the Card_Stack_Station Bento_Tile.
-
-### Requirement 4: Keyboard navigation
-
-**User Story:** As a keyboard user, I want to pan and open stations with the keyboard, so that I can use the experience without a pointer.
+**User Story:** As a visitor, I want clicking a machine to zoom in and show its controls, so that I can use one capability at a time without leaving the room.
 
 #### Acceptance Criteria
 
-1. WHEN the user presses an arrow key while the Room has focus, THE System SHALL pan the Room in the direction of that arrow key.
-2. WHEN the user presses the Enter key while a Station is focused, THE System SHALL open that Station.
-3. THE System SHALL allow the user to move focus between Stations using the keyboard.
+1. WHEN the user clicks a Station in the Home_View, THE System SHALL smoothly zoom into Focus_Mode for that Station and open its controls.
+2. WHEN the user presses the Enter key while a Station is focused in the Home_View, THE System SHALL smoothly zoom into Focus_Mode for that Station and open its controls.
+3. WHEN the user clicks empty space while a Station is in Focus_Mode, THE System SHALL smoothly zoom back out to the Home_View.
+4. WHEN the user presses the Escape key while a Station is in Focus_Mode, THE System SHALL smoothly zoom back out to the Home_View.
+5. THE System SHALL provide the Back_To_Room_Control as a visually hidden control available to keyboard and screen-reader users.
+6. WHEN the user activates the Back_To_Room_Control, THE System SHALL return the view to the Home_View.
+7. WHILE Reduced_Motion_Mode is active, THE System SHALL switch between the Home_View and Focus_Mode instantly without a zoom animation.
+8. THE System SHALL display at each Station a short "How it really worked" note describing the real 1960s machine in plain language.
+9. THE System SHALL exclude third-party trademarks and company names from every "How it really worked" note.
+10. WHILE a Station is in Focus_Mode, THE System SHALL keep that Station's Machine_Illustration and Station name label visible and intact.
+11. WHILE a Station is in Focus_Mode, THE System SHALL present the focused view as the zoomed Machine_Illustration and Station name label, and SHALL NOT replace the Machine_Illustration with a shrunken scrolling text box.
+12. WHILE a Station is in Focus_Mode, THE System SHALL render every Station name label without a scrollbar.
+13. WHILE a Station is in Focus_Mode, THE System SHALL keep the Back_To_Room_Control reachable and SHALL NOT render a full-screen panel that hides the focused Station's Machine_Illustration.
 
-### Requirement 5: Always-light theme
+### Requirement 3: Keyboard navigation
+
+**User Story:** As a keyboard user, I want to move between stations and open them with the keyboard, so that I can use the experience without a pointer.
+
+#### Acceptance Criteria
+
+1. THE System SHALL allow the user to move focus between Stations using the Tab key.
+2. WHEN the user presses the Enter key while a Station is focused, THE System SHALL open that Station into Focus_Mode.
+
+### Requirement 4: Always-light theme
 
 **User Story:** As a visitor, I want a consistent bright notebook-style look, so that the room feels like one cohesive playful space.
 
@@ -125,11 +112,11 @@ This experience always uses a light theme and ignores the operating system dark-
 1. THE System SHALL render the Room using a light theme regardless of the operating system color-scheme preference.
 2. WHILE the operating system requests a dark color scheme, THE System SHALL continue to render the Room using the light theme.
 3. THE System SHALL render the Room background as a white surface with a subtle dot-grid pattern.
-4. THE System SHALL render Stations as flat, minimal machine illustrations with rounded shapes and soft shadows.
-5. THE System SHALL render each Station illustration as the visual hero of its area so that each machine dominates its region of the Room rather than appearing as a small icon.
-6. THE System SHALL render each Bento_Tile as a white or very light surface with a generous corner radius and a soft shadow sitting on the dot-grid background.
+4. THE System SHALL render each Station as a flat, minimal Machine_Illustration sitting directly on the dot-grid background with no tile box behind the Machine_Illustration. (Supersedes the earlier requirement to render each Station as a Machine_Illustration with rounded shapes and soft shadows behind it.)
+5. THE System SHALL render each Machine_Illustration as the visual hero of its area so that each machine dominates its region of the Room rather than appearing as a small icon.
+6. THE System SHALL render each Station_Tile as boxless, with no visible outline, border, card background, or shadow rectangle, placing the Machine_Illustration directly on the dot-grid background. (Supersedes the earlier requirement to render each Station_Tile as a white or very light surface with a generous corner radius and a soft shadow.)
 
-### Requirement 6: Keypunch station (compose and punch)
+### Requirement 5: Keypunch station (compose and punch)
 
 **User Story:** As a visitor, I want to type a message at the keypunch and watch it get punched into a deck, so that I can create a card deck to share.
 
@@ -141,7 +128,7 @@ This experience always uses a light theme and ignores the operating system dark-
 4. WHEN a Deck is finished at the Keypunch_Station, THE System SHALL add that Deck to the Card_Stack_Station on top of the existing Saved_Decks.
 5. WHEN a Deck is finished at the Keypunch_Station, THE System SHALL persist that Deck to the Saved_Decks_Store with a Deck_Origin of "created".
 
-### Requirement 7: Card reader station (decode)
+### Requirement 6: Card reader station (decode)
 
 **User Story:** As a visitor, I want to upload a friend's deck image at the card reader and watch it decode column by column, so that I can read the message they sent and feel how an early card reader worked.
 
@@ -163,7 +150,7 @@ This experience always uses a light theme and ignores the operating system dark-
 14. WHEN the user saves a decoded Deck at the Card_Reader_Station, THE System SHALL persist that Deck to the Saved_Decks_Store with a Deck_Origin of "received".
 15. WHEN the user saves a decoded Deck at the Card_Reader_Station, THE System SHALL add that Deck to the Card_Stack_Station on top of the existing Saved_Decks.
 
-### Requirement 8: Card stack station (browse, select, delete, send)
+### Requirement 7: Card stack station (browse, select, delete, send)
 
 **User Story:** As a visitor, I want to flip through my saved decks and pick, delete, or send one, so that I can manage both the messages I have made and the ones friends have sent me.
 
@@ -178,18 +165,18 @@ This experience always uses a light theme and ignores the operating system dark-
 7. THE Card_Stack_Station SHALL render each card using the existing Card_Renderer.
 8. THE Card_Stack_Station SHALL display a visible indicator on each Saved_Deck that differentiates a Deck_Origin of "created" from a Deck_Origin of "received".
 
-### Requirement 9: Tape drives station (persistence representation)
+### Requirement 8: Tape drive station (persistence representation)
 
 **User Story:** As a visitor, I want tape reels that react when decks are saved or loaded, so that persistence feels tangible.
 
 #### Acceptance Criteria
 
-1. THE Tape_Drives_Station SHALL read and write Saved_Decks from the same Saved_Decks_Store used by the Card_Stack_Station.
+1. THE Tape_Drive_Station SHALL read and write Saved_Decks from the same Saved_Decks_Store used by the Card_Stack_Station.
 2. WHEN a Deck is saved to the Saved_Decks_Store and Reduced_Motion_Mode is not active, THE System SHALL animate the two reels spinning.
 3. WHEN Saved_Decks are loaded from the Saved_Decks_Store and Reduced_Motion_Mode is not active, THE System SHALL animate the two reels spinning.
 4. WHILE Reduced_Motion_Mode is active, THE System SHALL represent a save or load without a spinning animation.
 
-### Requirement 10: Printer station (decoded message output)
+### Requirement 9: Printer station (decoded message output)
 
 **User Story:** As a visitor, I want a printer that types out a decoded message on a paper strip, so that reading a decoded deck feels like receiving a printout.
 
@@ -199,7 +186,7 @@ This experience always uses a light theme and ignores the operating system dark-
 2. WHILE displaying a decoded message and Reduced_Motion_Mode is not active, THE Printer_Station SHALL reveal the message one line at a time.
 3. WHILE Reduced_Motion_Mode is active, THE Printer_Station SHALL display the full decoded message without line-by-line animation.
 
-### Requirement 11: Sorter station (ordering the stack)
+### Requirement 10: Sorter station (ordering the stack)
 
 **User Story:** As a visitor, I want to sort my saved decks by different criteria, so that I can find a deck the way I prefer.
 
@@ -214,7 +201,7 @@ This experience always uses a light theme and ignores the operating system dark-
 7. WHEN an ordering is applied, THE Card_Stack_Station SHALL reflect the new order.
 8. WHEN an ordering is applied, THE Sorter_Station SHALL order Saved_Decks with a Deck_Origin of "received" together with Saved_Decks with a Deck_Origin of "created" under the same ordering criterion.
 
-### Requirement 12: Saved decks persistence
+### Requirement 11: Saved decks persistence
 
 **User Story:** As a visitor, I want my decks to still be there when I come back, so that I do not lose the messages I made.
 
@@ -227,7 +214,7 @@ This experience always uses a light theme and ignores the operating system dark-
 5. THE System SHALL persist Saved_Decks using only browser storage without any backend or user account.
 6. THE System SHALL persist Saved_Decks with a Deck_Origin of "received" using the same Saved_Decks_Store and the same persistence behavior applied to Saved_Decks with a Deck_Origin of "created".
 
-### Requirement 13: Card rendering bug fixes
+### Requirement 12: Card rendering bug fixes
 
 **User Story:** As a visitor, I want the punch card to be drawn correctly, so that I can read both the printed text and the holes.
 
@@ -237,7 +224,7 @@ This experience always uses a light theme and ignores the operating system dark-
 2. THE Card_Renderer SHALL render printed characters so that no printed character overlaps a Row_12 hole position.
 3. THE System SHALL display the full punch card, including its bottom rows, without any part of the card being hidden behind on-screen navigation.
 
-### Requirement 14: Accessibility and quality bar
+### Requirement 13: Accessibility and quality bar
 
 **User Story:** As any visitor, including those using assistive technology, I want the experience to be accessible and error-free, so that everyone can use it.
 
@@ -248,10 +235,10 @@ This experience always uses a light theme and ignores the operating system dark-
 3. THE System SHALL support keyboard navigation for Stations and their controls.
 4. THE System SHALL meet sufficient color-contrast for text and interactive elements in the light theme.
 5. THE System SHALL preserve the existing tap-to-learn explanation that shows what a hole or column means.
-6. WHILE Reduced_Motion_Mode is active, THE System SHALL disable inertia panning and zoom animation.
+6. WHILE Reduced_Motion_Mode is active, THE System SHALL disable the Focus_Mode zoom animation.
 7. THE System SHALL operate without producing browser console errors.
 
-### Requirement 15: Reuse and non-regression constraints
+### Requirement 14: Reuse and non-regression constraints
 
 **User Story:** As the maintainer, I want this feature to reuse existing logic and leave the tested core untouched, so that the encoding and image format stay correct.
 
@@ -266,6 +253,60 @@ This experience always uses a light theme and ignores the operating system dark-
 7. THE System SHALL replace the remaining punchline-mvp user-interface tasks for the Decode page, the Learn page, and the bottom tab bar navigation, which are superseded by the Room navigation and its Stations.
 8. WHERE punchline-mvp defined only placeholder Decode and Learn pages, THE System SHALL provide the decode user interface through the Card_Reader_Station built in this feature rather than reusing those placeholders.
 
+### Requirement 15: Data-flow arrows
+
+**User Story:** As a visitor, I want arrows to show me how data moves between the machines, so that I understand how the room's machines work together.
+
+#### Acceptance Criteria
+
+1. THE System SHALL render every Data_Flow_Arrow as a static path inside the Home_Scene, drawn from the edge of one connected Station's Station_Rect to the edge of the other connected Station's Station_Rect.
+2. THE System SHALL render a bidirectional Data_Flow_Arrow between the Tape_Drive_Station and the CPU_Station.
+3. THE System SHALL render a bidirectional Data_Flow_Arrow between the Tape_Drive_Station and the Tape_Storage_Station.
+4. THE System SHALL render a Data_Flow_Arrow directed from the CPU_Station to the Printer_Station.
+5. THE System SHALL render a bidirectional Data_Flow_Arrow between the CPU_Station and the Card_Reader_Station.
+6. THE System SHALL render a Data_Flow_Arrow directed from the Card_Reader_Station to the Card_Output_Station.
+7. THE System SHALL render a Data_Flow_Arrow directed from the Card_Output_Station to the Card_Stack_Station.
+8. THE System SHALL render a dotted Data_Flow_Arrow directed from the Card_Stack_Station to the Card_Reader_Station that indicates feeding a saved Deck back into the Card_Reader_Station.
+9. THE System SHALL render a Data_Flow_Arrow directed from the Keypunch_Station to the Sorter_Station.
+10. THE System SHALL render a Data_Flow_Arrow directed from the Sorter_Station to the Card_Reader_Station.
+11. THE System SHALL connect each Data_Flow_Arrow to exactly two existing Stations drawn from the set of nine Stations in the Room_Layout.
+12. THE System SHALL render every Data_Flow_Arrow as a thin, light grey line with a small attached arrowhead, drawn as a straight line or a single-elbow line.
+13. THE System SHALL compute each Data_Flow_Arrow's start point and end point from the Station_Rects of the two connected Stations so that the line starts and ends just outside each connected Station with a small gap at the facing tile edge, never overlapping a Station_Rect and never floating in empty space away from both connected Stations.
+14. THE System SHALL render each Data_Flow_Arrow's arrowhead attached to its line with no gap between the arrowhead and the line.
+15. THE System SHALL render each bidirectional Data_Flow_Arrow with one arrowhead at each end.
+16. THE System SHALL render each one-way Data_Flow_Arrow with a single arrowhead at the destination end.
+17. THE System SHALL keep every Data_Flow_Arrow visible in the Home_View at all times, without fading, flowing, or revealing arrows per Station.
+
+### Requirement 16: Machine illustrations
+
+**User Story:** As a visitor, I want each machine drawn as a clear flat illustration of the real 1960s device, so that the room feels like a cohesive, playful computer room.
+
+#### Acceptance Criteria
+
+1. THE System SHALL render each Station as a hand-authored inline-SVG Machine_Illustration of the corresponding real 1960s machine, following the machine illustration direction defined in the product steering.
+2. THE System SHALL provide one Machine_Illustration for each of the CPU_Station, the Card_Reader_Station including its punch and card-output side, the Printer_Station, the Tape_Drive_Station, the Tape_Storage_Station, the Keypunch_Station, the Sorter_Station, the Card_Stack_Station, and the Card_Output_Station.
+3. THE System SHALL render each Machine_Illustration in a flat style using only the colors of the Machine_Palette, with punch cards rendered in tan or cream.
+4. THE System SHALL render each Machine_Illustration without gradients and without fine detail.
+5. THE System SHALL exclude logos, brand names, and model numbers from every Machine_Illustration and from every Station name, and SHALL label each Station with a plain machine name.
+6. THE System SHALL render each Machine_Illustration so that the illustration fills most of the area of its Station_Tile.
+7. THE System SHALL display each Station name as plain text within its Station_Tile.
+8. THE System SHALL place the animatable parts of each Machine_Illustration in their own SVG groups, including the CPU_Station lights, the Printer_Station paper, the Tape_Drive_Station reels and vacuum-column tape, the Tape_Storage_Station rack reels, the Keypunch_Station card, the Sorter_Station pockets, and the Card_Stack_Station top card.
+
+### Requirement 17: End-to-end layout checks
+
+**User Story:** As the maintainer, I want an automated browser test to confirm the room's machines, labels, and arrows are laid out correctly, so that layout regressions are caught before a task is marked done.
+
+#### Acceptance Criteria
+
+1. THE System SHALL provide an E2E_Layout_Check implemented as a Playwright end-to-end test that loads the running application.
+2. WHEN the E2E_Layout_Check runs at the Home_View, THE System SHALL read the real on-screen bounding box of every Machine_Illustration, every Station name label, and every Data_Flow_Arrow.
+3. WHEN the E2E_Layout_Check runs at each focused Station, THE System SHALL read the real on-screen bounding box of that Station's Machine_Illustration and that Station's Station name label.
+4. WHEN the E2E_Layout_Check reads the bounding boxes at the Home_View, THE E2E_Layout_Check SHALL fail if any Machine_Illustration or any Station name label is not visible.
+5. WHEN the E2E_Layout_Check reads the bounding boxes at the Home_View and at each focused Station, THE E2E_Layout_Check SHALL fail if the bounding box of any Machine_Illustration overlaps the bounding box of any other Machine_Illustration or any Station name label.
+6. WHEN the E2E_Layout_Check reads the bounding boxes at the Home_View and at each focused Station, THE E2E_Layout_Check SHALL fail if any Machine_Illustration or any Station name label has a bounding box with zero width or zero height.
+7. WHEN the E2E_Layout_Check reads a Data_Flow_Arrow at the Home_View, THE E2E_Layout_Check SHALL fail if either endpoint of that Data_Flow_Arrow lies more than 20 pixels outside the Station_Rect of the connected Station at that endpoint.
+8. THE System SHALL include the E2E_Layout_Check in the standard UI-verification checks required by the tech.md UI-verification steering rule and SHALL run the E2E_Layout_Check before a UI or layout task is marked done.
+
 ## Task Ordering Note (context for the Tasks phase)
 
-The user requested this build order, to be reflected when the implementation plan is created: (1) Room canvas, panning, and Mini_Map; (2) Keypunch_Station and Card_Stack_Station; (3) Card_Reader_Station; (4) Tape_Drives_Station, Printer_Station, and Sorter_Station. This note is organizational context for later task sequencing and does not change the capability-based grouping of the requirements above.
+The user requested this build order, to be reflected when the implementation plan is created: (1) Room scene, Home_View, and focus; (2) Keypunch_Station and Card_Stack_Station; (3) Card_Reader_Station; (4) Tape_Drive_Station, Printer_Station, and Sorter_Station. This note is organizational context for later task sequencing and does not change the capability-based grouping of the requirements above.

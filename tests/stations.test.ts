@@ -1,127 +1,195 @@
 /**
  * tests/stations.test.ts
- * Unit tests for the concrete bento layout in src/lib/stations.ts.
+ * Unit + property tests for the fractional nine-tile layout and the data-flow
+ * arrow graph in src/lib/stations.ts.
  * Feature: punchline-room
  *
- * These assert the shipped layout math (tile rects + title tile):
- *  - layoutExtent spans the tile rects to {minX:-920, maxX:920, minY:-660, maxY:660}.
- *  - every station's `pos` is its tile's center.
- *  - the 7 tiles (6 stations + TITLE_TILE) tile the plane with GAP = 40:
- *    no two tiles overlap, their union bounding box equals layoutExtent, and
- *    the minimal positive gap between column-adjacent / row-adjacent tiles is 40.
+ * These assert the shipped layout math and the FLOW_ARROWS graph:
+ *  - no two of the nine tile rects overlap (all pairs);
+ *  - every station's authored fractional rect lies within the Room box (0..1)
+ *    and its world tile lies within layoutExtent;
+ *  - the derived world rects + layoutExtent match the design constants
+ *    (natural top-left Room space, spot-checked tile rects, extent);
+ *  - every FLOW_ARROWS entry references two existing station ids, the graph has
+ *    the nine expected edges with exactly one dotted (stack->reader), and
+ *    arrowsForStation returns every arrow touching an id.
  */
 
 import { describe, it, expect } from 'vitest';
 import {
   STATIONS,
-  TITLE_TILE,
+  CPU_POS,
+  ROOM_W,
+  ROOM_H,
   layoutExtent,
+  FLOW_ARROWS,
+  arrowsForStation,
   type TileRect,
+  type StationId,
 } from '../src/lib/stations.js';
 
-/** The uniform gap between adjacent bento tiles (design: GAP = 40 world px). */
-const GAP = 40;
+/** The nine station world tile rects. */
+const TILES: readonly TileRect[] = STATIONS.map((s) => s.tile);
 
-/** Every tile in the bento grid: the 6 station tiles plus the center title. */
-const ALL_TILES: readonly TileRect[] = [TITLE_TILE, ...STATIONS.map((s) => s.tile)];
-
-/** True iff two axis-aligned rects overlap with positive area (touching edges do not count). */
+/** True iff two axis-aligned rects overlap with positive area (edges touching do not count). */
 function rectsOverlap(a: TileRect, b: TileRect): boolean {
-  const aRight = a.x + a.w;
-  const aBottom = a.y + a.h;
-  const bRight = b.x + b.w;
-  const bBottom = b.y + b.h;
-  return a.x < bRight && b.x < aRight && a.y < bBottom && b.y < aBottom;
+  return (
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  );
 }
 
-/** True iff two rects' x-ranges overlap (they share part of a column). */
-function overlapX(a: TileRect, b: TileRect): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w;
-}
+// ── (a) No two of the nine tile rects overlap ────────────────────────────────
 
-/** True iff two rects' y-ranges overlap (they share part of a row). */
-function overlapY(a: TileRect, b: TileRect): boolean {
-  return a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
-describe('bento layout: layoutExtent spans the tile rects', () => {
-  it('matches the design bounding box exactly', () => {
-    expect(layoutExtent(STATIONS)).toEqual({
-      minX: -920,
-      maxX: 920,
-      minY: -660,
-      maxY: 660,
-    });
+describe('fractional layout: no two of the nine tiles overlap', () => {
+  it('has a positive-area overlap of false for every pair', () => {
+    expect(STATIONS).toHaveLength(9);
+    for (let i = 0; i < TILES.length; i++) {
+      for (let j = i + 1; j < TILES.length; j++) {
+        const a = TILES[i]!;
+        const b = TILES[j]!;
+        expect(rectsOverlap(a, b)).toBe(false);
+      }
+    }
   });
 });
 
-describe('bento layout: each station pos is its tile center', () => {
-  it('derives pos as (x + w/2, y + h/2) for every station', () => {
+// ── (b) Every station is within the Room bounds ──────────────────────────────
+
+describe('fractional layout: every station is within the Room box', () => {
+  it('has each authored fractional rect within 0..1 on both axes', () => {
     for (const s of STATIONS) {
-      expect(s.pos).toEqual({
-        x: s.tile.x + s.tile.w / 2,
-        y: s.tile.y + s.tile.h / 2,
-      });
+      expect(s.rect.fx).toBeGreaterThanOrEqual(0);
+      expect(s.rect.fy).toBeGreaterThanOrEqual(0);
+      expect(s.rect.fx + s.rect.fw).toBeLessThanOrEqual(1 + 1e-9);
+      expect(s.rect.fy + s.rect.fh).toBeLessThanOrEqual(1 + 1e-9);
+      // Sizes are strictly positive.
+      expect(s.rect.fw).toBeGreaterThan(0);
+      expect(s.rect.fh).toBeGreaterThan(0);
+    }
+  });
+
+  it('has each world tile within layoutExtent', () => {
+    const extent = layoutExtent(STATIONS);
+    const eps = 1e-6;
+    for (const t of TILES) {
+      expect(t.x).toBeGreaterThanOrEqual(extent.minX - eps);
+      expect(t.y).toBeGreaterThanOrEqual(extent.minY - eps);
+      expect(t.x + t.w).toBeLessThanOrEqual(extent.maxX + eps);
+      expect(t.y + t.h).toBeLessThanOrEqual(extent.maxY + eps);
+    }
+  });
+
+  // Property form: every station rect stays inside the Room box. A fixed
+  // nine-element layout is a finite set, so this iterates the real data rather
+  // than generating input (there is no free input), but keeps the universal
+  // framing for the invariant.
+  it('(property) every rect maps to a tile inside [0..ROOM_W] x [0..ROOM_H]', () => {
+    for (const s of STATIONS) {
+      const rawX = s.rect.fx * ROOM_W;
+      const rawY = s.rect.fy * ROOM_H;
+      expect(rawX).toBeGreaterThanOrEqual(0);
+      expect(rawY).toBeGreaterThanOrEqual(0);
+      expect(rawX + s.rect.fw * ROOM_W).toBeLessThanOrEqual(ROOM_W + 1e-6);
+      expect(rawY + s.rect.fh * ROOM_H).toBeLessThanOrEqual(ROOM_H + 1e-6);
     }
   });
 });
 
-describe('bento layout: tiles tile the plane with GAP = 40 and no overlaps', () => {
-  it('has no two tiles overlapping', () => {
-    for (let i = 0; i < ALL_TILES.length; i++) {
-      for (let j = i + 1; j < ALL_TILES.length; j++) {
-        expect(rectsOverlap(ALL_TILES[i]!, ALL_TILES[j]!)).toBe(false);
-      }
+// ── (c) Derived world rects + layoutExtent match the design constants ─────────
+
+describe('fractional layout: derived rects match the design constants', () => {
+  /** Assert two numbers are equal within a +/-1 px rounding tolerance. */
+  const closeTo = (actual: number, expected: number, tol = 1): void => {
+    expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
+  };
+
+  it('layoutExtent equals { minX: 92, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }', () => {
+    const extent = layoutExtent(STATIONS);
+    closeTo(extent.minX, 92);
+    closeTo(extent.maxX, 1692.8);
+    closeTo(extent.minY, 34.8);
+    closeTo(extent.maxY, 1125.2);
+  });
+
+  it('exposes CPU_POS as the CPU tile center', () => {
+    const cpu = STATIONS.find((s) => s.id === 'cpu');
+    expect(cpu).toBeDefined();
+    // CPU_POS is the CPU tile center.
+    expect(CPU_POS).toEqual(cpu!.pos);
+  });
+
+  it('derives each pos as the tile center', () => {
+    for (const s of STATIONS) {
+      expect(s.pos.x).toBeCloseTo(s.tile.x + s.tile.w / 2, 6);
+      expect(s.pos.y).toBeCloseTo(s.tile.y + s.tile.h / 2, 6);
     }
   });
 
-  it('has a union bounding box equal to layoutExtent', () => {
-    const minX = Math.min(...ALL_TILES.map((t) => t.x));
-    const maxX = Math.max(...ALL_TILES.map((t) => t.x + t.w));
-    const minY = Math.min(...ALL_TILES.map((t) => t.y));
-    const maxY = Math.max(...ALL_TILES.map((t) => t.y + t.h));
-    expect({ minX, maxX, minY, maxY }).toEqual(layoutExtent(STATIONS));
+  it('spot-checks representative world tiles against the design table', () => {
+    const tileById = (id: StationId): TileRect => {
+      const s = STATIONS.find((st) => st.id === id);
+      expect(s).toBeDefined();
+      return s!.tile;
+    };
+
+    // tape: fx .07, fy .28, fw .29, fh .48 → x/y/w/h = fraction × Room size.
+    const tape = tileById('tape');
+    closeTo(tape.x, 0.07 * ROOM_W); // 128.8
+    closeTo(tape.y, 0.28 * ROOM_H); // 324.8
+    closeTo(tape.w, 0.29 * ROOM_W); // 533.6
+    closeTo(tape.h, 0.48 * ROOM_H); // 556.8
+
+    // stack: fx .8, fy .07, fw .12, fh .29.
+    const stack = tileById('stack');
+    closeTo(stack.x, 0.8 * ROOM_W); // 1472
+    closeTo(stack.y, 0.07 * ROOM_H); // 81.2
+    closeTo(stack.w, 0.12 * ROOM_W); // 220.8
+    closeTo(stack.h, 0.29 * ROOM_H); // 336.4
+
+    // sorter: fx .66, fy .59, fw .22, fh .21.
+    const sorter = tileById('sorter');
+    closeTo(sorter.x, 0.66 * ROOM_W); // 1214.4
+    closeTo(sorter.y, 0.59 * ROOM_H); // 684.4
+    closeTo(sorter.w, 0.22 * ROOM_W); // 404.8
+    closeTo(sorter.h, 0.21 * ROOM_H); // 243.6
+  });
+});
+
+// ── (d) Arrow graph references real stations ─────────────────────────────────
+
+describe('data-flow arrow graph: FLOW_ARROWS references real stations', () => {
+  const ids = new Set<StationId>(STATIONS.map((s) => s.id));
+
+  it('references two existing station ids in every entry', () => {
+    for (const a of FLOW_ARROWS) {
+      expect(ids.has(a.from)).toBe(true);
+      expect(ids.has(a.to)).toBe(true);
+      // No self-loops.
+      expect(a.from).not.toBe(a.to);
+    }
   });
 
-  it('separates column-adjacent tiles (shared row band) by a minimal gap of 40px', () => {
-    // Among pairs that share a row band (y-ranges overlap) and sit side by side
-    // (no x-overlap), the smallest horizontal gap is the uniform GAP. Pairs with
-    // another tile between them (e.g. left column vs. right column) have a larger
-    // gap, so only the minimum pins the GAP without being brittle.
-    let minGapX = Infinity;
-    for (let i = 0; i < ALL_TILES.length; i++) {
-      for (let j = i + 1; j < ALL_TILES.length; j++) {
-        const a = ALL_TILES[i]!;
-        const b = ALL_TILES[j]!;
-        if (!overlapY(a, b)) continue; // not in the same row band
-        if (overlapX(a, b)) continue; // vertically stacked, not column-adjacent
-        const [left, right] = a.x < b.x ? [a, b] : [b, a];
-        minGapX = Math.min(minGapX, right.x - (left.x + left.w));
-      }
-    }
-    // Sanity: the bento grid does have column-adjacent neighbours.
-    expect(Number.isFinite(minGapX)).toBe(true);
-    expect(minGapX).toBe(GAP);
+  it('has nine arrows with exactly one dotted (stack -> reader)', () => {
+    expect(FLOW_ARROWS).toHaveLength(9);
+    const dotted = FLOW_ARROWS.filter((a) => a.dotted);
+    expect(dotted).toHaveLength(1);
+    expect(dotted[0]!.from).toBe('stack');
+    expect(dotted[0]!.to).toBe('reader');
   });
 
-  it('separates row-adjacent tiles (shared column band) by a minimal gap of 40px', () => {
-    // Among pairs that share a column band (x-ranges overlap) and sit stacked
-    // (no y-overlap), the smallest vertical gap is the uniform GAP. Pairs with a
-    // tile between them (top vs. bottom) have a larger gap, so only the minimum
-    // pins the GAP without being brittle.
-    let minGapY = Infinity;
-    for (let i = 0; i < ALL_TILES.length; i++) {
-      for (let j = i + 1; j < ALL_TILES.length; j++) {
-        const a = ALL_TILES[i]!;
-        const b = ALL_TILES[j]!;
-        if (!overlapX(a, b)) continue; // not in the same column band
-        if (overlapY(a, b)) continue; // side by side, not row-adjacent
-        const [top, bottom] = a.y < b.y ? [a, b] : [b, a];
-        minGapY = Math.min(minGapY, bottom.y - (top.y + top.h));
-      }
+  it('arrowsForStation returns exactly the arrows touching the id', () => {
+    for (const id of ids) {
+      const expected = FLOW_ARROWS.filter((a) => a.from === id || a.to === id);
+      expect(arrowsForStation(id)).toEqual(expected);
     }
-    // Sanity: the bento grid does have row-adjacent neighbours.
-    expect(Number.isFinite(minGapY)).toBe(true);
-    expect(minGapY).toBe(GAP);
+  });
+
+  it('reports every arrow touching the reader (cpu, cardOutput, stack, sorter)', () => {
+    const touching = arrowsForStation('reader');
+    const partners = new Set<StationId>();
+    for (const a of touching) {
+      partners.add(a.from === 'reader' ? a.to : a.from);
+    }
+    expect(partners).toEqual(new Set<StationId>(['cpu', 'cardOutput', 'stack', 'sorter']));
   });
 });

@@ -560,8 +560,7 @@
 }
 
 /* ── Room: white surface with a subtle dot-grid pattern (5.3) ─────────── */
-.room-scope,
-.room-scope .room__canvas {
+.room-scope {
   background-color: #ffffff;
   background-image: radial-gradient(
     var(--room-dot-color) var(--room-dot-size),
@@ -571,7 +570,7 @@
   background-position: 0 0;
 }
 
-/* ── Room: canvas, world, stations ───────────────────────────────────── */
+/* ── Room: the fit-to-screen Home_Scene ──────────────────────────────── */
 
 .room {
   position: relative;
@@ -580,160 +579,123 @@
   overflow: hidden;
 }
 
-.room__canvas {
+/*
+   The Home_Scene is ONE inline <svg> with a fixed viewBox (the padded tile
+   AABB) and `preserveAspectRatio="xMidYMid meet"`. It fills the Room viewport
+   (`width/height: 100%`) so the browser scales the whole scene uniformly and
+   centers it; the scene does not pan or zoom (Requirements 1.1, 1.5, 1.6).
+*/
+.room__scene {
   position: absolute;
   inset: 0;
-  cursor: grab;
+  display: block;
+  width: 100%;
+  height: 100%;
   outline: none;
-  overflow: hidden;
-}
-
-.room__canvas:active {
-  cursor: grabbing;
-}
-
-.room__canvas:focus-visible {
-  box-shadow: inset 0 0 0 3px var(--color-accent);
 }
 
 /*
-   The world is anchored at the viewport centre (left/top 50%). Stations and
-   the title are positioned by their world coordinates relative to that anchor,
-   so an offset of {0,0} with scale 1 centres the "punchline" title (1.2). The
-   transform origin is the anchor so station-centring math (offset = -p * s)
-   holds for the zoom.
+   The whole scene content (arrows + machine tiles) lives in one <g> that
+   carries the Focus_Mode zoom transform, so arrows and machines zoom together
+   and never drift. At Home the transform is identity.
 */
-.room__world {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
+.room__scene-zoom {
+  transform-box: view-box;
   transform-origin: 0 0;
   will-change: transform;
 }
 
 /*
-   Bento tile wrappers. The Room sets each wrapper's `left`/`top`/`width`/
-   `height` in world px directly from the `StationDef.tile` rect (and
-   `TITLE_TILE`), where x/y is the tile's TOP-LEFT corner — so no
-   translate(-50%,-50%) centring is applied. The 40 world-px gap between rects
-   provides all spacing, so the tile surface fills the wrapper exactly (no
-   outer margin) and the grid reads as a tight bento with even gaps.
-*/
-.room__title,
-.room__station {
-  position: absolute;
-  box-sizing: border-box;
-}
-
-/*
-   Tile surface (Requirements 1.19–1.21, 5.6). A large rounded rectangle with a
-   generous corner radius, a soft shadow, and a white/very-light surface on the
-   dot-grid background. The surface fills its world-rect box exactly so the
-   uniform 40 px world gaps between rects stay even and nothing eats or widens
-   them. The title tile paints this surface on the wrapper itself; a station
-   tile paints it on the inner `.station-tile` button so press/hover scale the
-   whole tile (see below), which is why the generic wrapper stays transparent.
+   Each station is a <foreignObject> positioned at its world-px tile rect. The
+   hosted `.room__tile` div fills it exactly, uses `box-sizing: border-box`, and
+   clips its content so tile content (machine illustration, name, the CPU
+   wordmark) can never overflow into neighbouring tiles (Requirements 1.13).
 */
 .room__tile {
+  position: relative;
   width: 100%;
   height: 100%;
   box-sizing: border-box;
+  overflow: hidden;
 }
 
-/* The centre title tile is the surface, centring its wordmark + arrow hints. */
-.room__title.room__tile {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 40px;
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-separator);
-  box-shadow:
-    0 18px 48px rgba(28, 28, 30, 0.1),
-    0 4px 14px rgba(28, 28, 30, 0.06);
+/* ── CPU tile (home / center) ────────────────────────────────────────── */
+/*
+   The CPU tile IS both a station and the Room's home tile, and like every
+   station it is BOXLESS (Requirements 1.19, 1.24, 5.4): no border, background,
+   shadow, or rounded surface. The "punchline" wordmark and the "CPU" label sit
+   directly on the dot-grid. The tile keeps `box-sizing: border-box` +
+   `overflow: hidden` (from `.room__tile`) so the wordmark can never overflow
+   into a neighbouring tile. A size container is still established so the
+   wordmark can scale to the CPU tile width via `cqw`.
+*/
+.room__tile--cpu {
+  container-type: inline-size;
 }
 
-.room__title-text {
+/*
+   The "punchline" wordmark sits across the top of the CPU tile as a
+   non-interactive overlay (Requirement 1.8), so it does not displace the CPU
+   illustration + "CPU" label that StationFrame renders below. It is clipped by
+   the tile's `overflow: hidden` and never intercepts taps.
+*/
+.room__tile--cpu .room__title-text {
+  position: absolute;
+  top: 2%;
+  left: 0;
+  right: 0;
+  z-index: 1;
   display: block;
-  font-size: 3rem;
+  font-size: clamp(1rem, 13cqw, 2.25rem);
   font-weight: 800;
   letter-spacing: -0.03em;
+  line-height: 1;
   color: var(--color-label);
   text-align: center;
-  user-select: none;
-}
-
-/* Directional arrow hints radiating from the centre title (1.3). */
-.room__hints {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 0;
-  height: 0;
-  list-style: none;
   pointer-events: none;
-}
-
-.room__hint {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  color: var(--color-label-tertiary);
-  font-size: 0.75rem;
-  font-weight: 600;
+  user-select: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  transform: translate(-50%, -50%);
 }
 
-.room__hint-label {
-  opacity: 0.85;
-}
-
-.room__hint--left        { left: -160px; top: 0; }
-.room__hint--right       { left: 160px;  top: 0; }
-.room__hint--up          { left: 0;      top: -120px; }
-.room__hint--down        { left: 0;      top: 120px; }
-.room__hint--top-right   { left: 140px;  top: -110px; }
-.room__hint--bottom-right{ left: 140px;  top: 110px; }
-
-/* ── Station overview tile (bento) ───────────────────────────────────── */
+/* ── Station overview tile (boxless) ─────────────────────────────────── */
 /*
-   The overview tile is a button that fills its world-rect wrapper and IS the
-   bento surface: a large rounded rectangle with a generous corner radius, a
-   soft shadow, and a white/very-light face on the dot-grid background
-   (Requirements 1.19, 5.6). The machine illustration fills most of the tile
-   and the station name sits in the bottom-left corner, not centred (1.30, 1.31,
-   5.5). Press/hover scale and the focus ring carry over from the previous
-   overview states, adapted to the full tile.
+   The overview tile is a button that fills its world-rect wrapper and is the
+   invisible click / tap / keyboard-focus hit target (Requirement 1.27). It
+   draws NO visible box: no border, background, shadow, or rounded surface in
+   any pointer state (Requirements 1.19, 5.4, 5.6). The machine illustration
+   sits directly on the dot-grid and the station name shows below it, centred
+   (1.26, 5.5). A focus ring appears ONLY on keyboard focus (`:focus-visible`,
+   Requirements 1.28, 1.29); plain `:focus`, `:hover`, and `:active` draw no
+   rectangle. A very subtle press scale gives tactile feedback without a box.
 */
 .station-overview.station-tile {
   position: relative;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: 0;
-  background: var(--color-bg-secondary);
-  border: 1px solid var(--color-separator);
-  border-radius: 40px;
-  box-shadow:
-    0 18px 48px rgba(28, 28, 30, 0.1),
-    0 4px 14px rgba(28, 28, 30, 0.06);
+  padding: 6% 6% 4%;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
   overflow: hidden;
-  transition:
-    transform var(--duration-fast) var(--ease-spring),
-    box-shadow var(--duration-fast) var(--ease-out);
+  transition: transform var(--duration-fast) var(--ease-spring);
 }
 
-.station-overview.station-tile:hover {
-  transform: scale(1.015);
-  box-shadow:
-    0 24px 60px rgba(28, 28, 30, 0.14),
-    0 6px 18px rgba(28, 28, 30, 0.08);
+.station-overview.station-tile:hover,
+.station-overview.station-tile:focus,
+.station-overview.station-tile:active {
+  background: none;
+  border: 0;
+  box-shadow: none;
 }
 
 .station-overview.station-tile:active {
@@ -743,17 +705,38 @@
 .station-overview.station-tile:focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 4px;
+  border-radius: 20px;
 }
 
-/* The illustration fills most of the tile, centred, with a little padding. */
+/*
+   The illustration fills most of the tile, centred, on the dot-grid, with an
+   internal gutter so the DRAWN machine never reaches the tile edge. The gutter
+   keeps neighbouring tiles' rendered art from touching at the Home zoom even
+   though their tile rects abut (Requirement 1.21 / 18.4) — the SVG uses
+   `xMidYMid meet`, so padding shrinks the art box and insets the machine inside
+   its tile. `flex: 1 1 auto; min-height: 0` lets the art take the leftover
+   column height above the label; because the focused view renders ONLY the art
+   + label (no note / controls stealing space), the art always measures a real,
+   non-zero height and width (Requirements 2.8, 2.9, 18.5).
+*/
 .station-tile__art {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100%;
-  padding: 10% 10% 16%;
+  width: 74%;
+  min-height: 0;
+  flex: 1 1 auto;
   box-sizing: border-box;
+  /*
+     Internal gutter (Bug B): a generous inset so the DRAWN machine never
+     reaches the tile edge and neighbouring tiles' art spans cannot overlap at
+     the Home zoom even though their tile rects sit close (the tape↔tapeStorage
+     and cpu↔keypunch pairs are vertically adjacent). Vertical margin percentages
+     resolve against the tile WIDTH, so we also cap the art height to leave a
+     real vertical gutter top and bottom.
+  */
+  margin: 13% auto;
+  max-height: 74%;
 }
 
 /*
@@ -768,63 +751,96 @@
   max-width: 100%;
 }
 
-/* Station name anchored in the bottom-left corner: small, legible, high
-   contrast against the light tile surface (Requirement 1.31, 14.4). */
+/* Station name centred below the machine, on the dot-grid: small, legible,
+   high-contrast, with no box behind it (Requirements 1.26, 5.5, 14.4). */
 .station-overview__label.station-tile__name {
-  position: absolute;
-  left: var(--space-4);
-  bottom: var(--space-4);
+  flex: 0 0 auto;
+  max-width: 100%;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--color-label);
-  text-align: left;
+  text-align: center;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Respect reduced motion: keep the focus ring, drop the press/hover scale. */
+/* Respect reduced motion: keep the keyboard focus ring, drop the press scale. */
 @media (prefers-reduced-motion: reduce) {
   .station-overview.station-tile {
     transition: none;
   }
-  .station-overview.station-tile:hover,
   .station-overview.station-tile:active {
     transform: none;
   }
 }
 
-/* ── Station focused panel ───────────────────────────────────────────── */
+/* ── Station focused (boxless, zoomed art) ───────────────────────────── */
 /*
-   When a station is focused its controls panel fills the viewport as a fixed
-   overlay. It scrolls, with bottom padding that includes the device safe-area
-   inset, and a card wrapper that reserves room for the full card height plus
-   the top-margin text, so the whole card (through Row 9) is always visible and
-   never hidden behind on-screen navigation (Requirement 13.3).
+   A focused station stays the SAME in-world tile — it is NOT a full-screen
+   fixed overlay (Requirements 2.8, 2.9, 2.11). The Room's world transform zooms
+   it; the frame keeps showing the machine illustration + name label exactly as
+   the overview does, so the art is never replaced by a scrolling text panel.
+   `.station-focused` fills the tile and lays out the art, label, optional
+   station controls, and the "How it really worked" note in flow — no fixed
+   positioning, no label-only scroll container (2.10).
 */
 .station-frame.is-focused {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-}
-
-.station-panel {
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-bg);
 }
 
-.station-panel__bar {
-  flex: 0 0 auto;
+.station-focused {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-3);
-  padding: max(var(--space-3), env(safe-area-inset-top, 0px)) var(--space-4)
-    var(--space-3);
-  background: var(--color-bar-bg);
-  backdrop-filter: blur(var(--color-bar-blur, 20px));
-  -webkit-backdrop-filter: blur(var(--color-bar-blur, 20px));
-  border-bottom: 1px solid var(--color-separator);
+  justify-content: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 6% 6% 4%;
+}
+
+/*
+   In the focused view the ONLY children are the zoomed art and the label below
+   it (Bug A: mounting the note / controls in this flex column consumed the
+   height and collapsed the art to zero). The art fills the focused tile and the
+   label sits beneath it. Floor the art at a large share of the focused tile
+   height AND give it the leftover column space so the illustration always
+   measures a real, non-zero box (Requirements 2.8, 2.9, 18.5).
+*/
+.station-focused .station-tile__art {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 70%;
+  margin: 0 auto;
+}
+
+/*
+   The focused label sits directly below the art in the flow — never in a
+   scroll container (Requirement 2.10). It keeps its natural single-line height
+   so `scrollHeight <= clientHeight` holds (the E2E asserts the label never
+   scrolls).
+*/
+.station-focused .station-overview__label.station-tile__name {
+  flex: 0 0 auto;
+}
+
+/*
+   Station controls (decode UI, stack browser, etc.) attach in place below the
+   art when a station provides them. They are allowed to scroll on their own,
+   but they never clip or cover the illustration and never put the station
+   label in a scroll container (Requirement 2.11). Most stations have none yet.
+*/
+.station-focused__controls {
+  flex: 0 1 auto;
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .station-panel__back {
@@ -842,20 +858,6 @@
 
 .station-panel__back:active {
   transform: scale(0.96);
-}
-
-.station-panel__title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--color-label);
-}
-
-.station-panel__scroll {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: var(--space-5) var(--space-4)
-    calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
 }
 
 /*

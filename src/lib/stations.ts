@@ -1,46 +1,66 @@
 /**
  * stations.ts — the Room's single layout source of truth.
  *
- * One `StationDef[]` constant defines where each station sits on the pannable
- * Room canvas and which compass direction it occupies relative to the centered
- * "punchline" title. The pan clamp, mini-map, and directional arrow hints all
- * derive from this constant so there is exactly one place that fixes the
- * spatial layout (Requirement 1.1).
+ * One `StationDef[]` constant defines where each station sits in the
+ * fit-to-screen Home_Scene. The Home_Scene viewBox, the focus-zoom target, and
+ * the data-flow arrow routing all derive from this constant so there is exactly
+ * one place that fixes the spatial layout (Requirement 1.1).
  *
- * The six stations and the center title are laid out as a **bento grid**: a
- * tightly packed arrangement of rounded-rectangle tiles of varying sizes with
- * small even gaps and no empty space between tiles (Requirements 1.19–1.31).
- * Each station carries a world-space tile rect (`tile`), and its `pos` (center)
- * is derived from that rect so all existing center-based snap/focus math keeps
- * working unchanged. `layoutExtent` spans the tile rects (the full bento
- * bounding box), not just the centers.
+ * The nine stations are laid out as a **free fractional arrangement** of the
+ * Room (Requirements 1.2, 1.3), replacing the earlier equal-gap bento grid.
+ * Each station's placement is authored as a fractional `Station_Rect`
+ * (`fx, fy, fw, fh` in `0..1` of the Room); this module converts each to a
+ * world-px `TileRect` in the **natural top-left Room coordinate space**
+ * `[0..ROOM_W] × [0..ROOM_H]` — there is no CPU-centered translation, because
+ * the Home_View no longer pans or zooms about a center (Requirements 1.5, 1.6).
+ * Each station carries its world-space tile rect (`tile`) and its `pos` (center)
+ * derived from that rect; `pos` is used by the Focus_Mode zoom and arrow routing.
+ * `layoutExtent` spans the tile rects (the full nine-tile bounding box).
  *
- * Pure TypeScript: no React, no DOM. World coordinates are in canvas pixels
- * with the origin (0, 0) at the center title, x increasing right and y
+ * Pure TypeScript: no React, no DOM. World coordinates are in Room pixels with
+ * the origin (0, 0) at the Room's top-left corner, x increasing right and y
  * increasing down (screen convention).
  */
 
-/** The six stations, each mapping to one existing capability. */
+/** Fixed Room world size in px (fractions multiply these). */
+export const ROOM_W = 1840;
+export const ROOM_H = 1160;
+
+/**
+ * The nine stations, each mapping to one capability. `cpu` is a real openable
+ * station that also carries the "punchline" wordmark.
+ */
 export type StationId =
+  | 'cpu'
   | 'keypunch'
   | 'reader'
+  | 'cardOutput'
   | 'stack'
   | 'tape'
+  | 'tapeStorage'
   | 'printer'
   | 'sorter';
 
-/** Compass direction of a station from the center title. */
-export type StationDir =
-  | 'left'
-  | 'up'
-  | 'top-right'
-  | 'right'
-  | 'bottom-right'
-  | 'down';
+/**
+ * A fractional `Station_Rect`: the tile's top-left corner + size expressed as
+ * fractions (0..1) of the Room (`fx`/`fw` of `ROOM_W`, `fy`/`fh` of `ROOM_H`).
+ * This is the single authored source of truth (Requirement 1.3).
+ */
+export interface StationRect {
+  /** Left edge as a fraction of ROOM_W. */
+  fx: number;
+  /** Top edge as a fraction of ROOM_H. */
+  fy: number;
+  /** Width as a fraction of ROOM_W. */
+  fw: number;
+  /** Height as a fraction of ROOM_H. */
+  fh: number;
+}
 
 /**
- * A rounded-rectangle station tile in world px: top-left corner + size.
- * `x`/`y` are the tile's top-left corner and `w`/`h` its width/height.
+ * A station tile in world px: top-left corner + size, in the natural top-left
+ * Room coordinate space. `x`/`y` are the tile's top-left corner and `w`/`h`
+ * its width/height.
  */
 export interface TileRect {
   /** Left edge (world px). */
@@ -57,18 +77,18 @@ export interface TileRect {
 export interface StationDef {
   /** Stable station identifier. */
   id: StationId;
-  /** Human-readable label for the mini-map and accessible names. */
+  /** Human-readable label for accessible names and the on-tile label. */
   label: string;
+  /** Authored fractional rect (single source of truth; Requirement 1.3). */
+  rect: StationRect;
   /**
-   * The station's bento tile in world px (position + size). This is the single
-   * source of truth; `pos` is derived as the tile's center so all existing
-   * center-based snap/focus math keeps working.
+   * The station's tile in world px (position + size), derived from `rect`
+   * times the Room size. `pos` is the tile center, used by the focus zoom and
+   * for routing arrows.
    */
   tile: TileRect;
   /** Canvas position of the station's center, in world px (= tile center). */
   pos: { x: number; y: number };
-  /** Compass direction from center, used for arrow hints / mini-map. */
-  dir: StationDir;
 }
 
 /** The center of a tile rect, in world px. */
@@ -77,75 +97,99 @@ function tileCenter(tile: TileRect): { x: number; y: number } {
 }
 
 /**
- * The single source of truth for the Room layout. Six stations placed as a
- * bento grid of rounded-rectangle tiles around the centered "punchline" title
- * (a uniform GAP of 40 world px separates adjacent tiles, with no overlaps):
- *   tape = left (full left column), printer = up (top-middle),
- *   stack = top-right, reader = right (middle-right),
- *   sorter = down (bottom-middle), keypunch = bottom-right.
+ * Convert an authored fractional `Station_Rect` to a world-px `TileRect` in the
+ * natural top-left Room coordinate space (no translation):
  *
- * Each station's `pos` is its tile's center, so the direction assignments and
- * all center-based snap/focus/`nextStationInDir` math are unchanged.
+ *   tile = { x: fx*ROOM_W, y: fy*ROOM_H, w: fw*ROOM_W, h: fh*ROOM_H }
+ */
+function rectToTile(rect: StationRect): TileRect {
+  return {
+    x: rect.fx * ROOM_W,
+    y: rect.fy * ROOM_H,
+    w: rect.fw * ROOM_W,
+    h: rect.fh * ROOM_H,
+  };
+}
+
+/**
+ * The single source of truth for the Room layout. Nine stations placed as a
+ * free fractional arrangement (Requirement 1.3). Each authored `rect` is the
+ * exact Requirement 1.3 fraction; `tile` is derived via `rectToTile`
+ * (fractions × Room size, top-left origin, no translation), and `pos` is the
+ * tile center. The resulting world-px rects match the design's reference table:
+ * tape {128.8, 324.8, 533.6, 556.8}, tapeStorage {92, 928, 570.4, 197.2},
+ * printer {754.4, 34.8, 349.6, 336.4}, cpu {736, 440.8, 404.8, 174},
+ * cardOutput {1177.6, 185.6, 220.8, 174}, stack {1472, 81.2, 220.8, 336.4},
+ * reader {1214.4, 440.8, 404.8, 174}, keypunch {736, 638, 349.6, 382.8},
+ * sorter {1214.4, 684.4, 404.8, 243.6}. No two tiles overlap and every tile
+ * lies within the Room box (Requirements 1.11, 1.12).
  */
 export const STATIONS: readonly StationDef[] = (
   [
     {
       id: 'tape',
-      label: 'Tape Drives',
-      dir: 'left',
-      tile: { x: -920, y: -660, w: 560, h: 1320 },
+      label: 'Tape drive',
+      rect: { fx: 0.07, fy: 0.28, fw: 0.29, fh: 0.48 },
+    },
+    {
+      id: 'tapeStorage',
+      label: 'Tape storage',
+      rect: { fx: 0.05, fy: 0.8, fw: 0.31, fh: 0.17 },
     },
     {
       id: 'printer',
       label: 'Printer',
-      dir: 'up',
-      tile: { x: -320, y: -660, w: 640, h: 440 },
+      rect: { fx: 0.41, fy: 0.03, fw: 0.19, fh: 0.29 },
+    },
+    {
+      id: 'cpu',
+      label: 'CPU',
+      rect: { fx: 0.4, fy: 0.38, fw: 0.22, fh: 0.15 },
+    },
+    {
+      id: 'cardOutput',
+      label: 'Card output',
+      rect: { fx: 0.64, fy: 0.16, fw: 0.12, fh: 0.15 },
     },
     {
       id: 'stack',
-      label: 'Card Stack',
-      dir: 'top-right',
-      tile: { x: 360, y: -660, w: 560, h: 440 },
+      label: 'Card stack',
+      rect: { fx: 0.8, fy: 0.07, fw: 0.12, fh: 0.29 },
     },
     {
       id: 'reader',
-      label: 'Card Reader',
-      dir: 'right',
-      tile: { x: 360, y: -180, w: 560, h: 360 },
-    },
-    {
-      id: 'sorter',
-      label: 'Sorter',
-      dir: 'down',
-      tile: { x: -320, y: 220, w: 640, h: 440 },
+      label: 'Card reader',
+      rect: { fx: 0.66, fy: 0.38, fw: 0.22, fh: 0.15 },
     },
     {
       id: 'keypunch',
       label: 'Keypunch',
-      dir: 'bottom-right',
-      tile: { x: 360, y: 220, w: 560, h: 440 },
+      rect: { fx: 0.4, fy: 0.55, fw: 0.19, fh: 0.33 },
+    },
+    {
+      id: 'sorter',
+      label: 'Sorter',
+      rect: { fx: 0.66, fy: 0.59, fw: 0.22, fh: 0.21 },
     },
   ] as const
-).map((s) => ({ ...s, pos: tileCenter(s.tile) }));
+).map((s) => {
+  const tile = rectToTile(s.rect);
+  return { ...s, tile, pos: tileCenter(tile) };
+});
 
 /**
- * The center/home tile in world px. The title holds the arrow hints and
- * resolves to the Home_View; it is the home tile, **not** a `StationDef`
- * (dragging never "opens" the title). Its center is the world origin (0, 0).
+ * CPU tile center in world px (used by the Focus_Mode zoom as the CPU's zoom
+ * target). The CPU is a real `StationDef` in `STATIONS`; this is simply its
+ * tile center, exposed for convenience.
  */
-export const TITLE_TILE: TileRect = { x: -320, y: -180, w: 640, h: 360 };
-
-/**
- * World position of the centered "punchline" title (Requirement 1.2). Equal to
- * the center of `TITLE_TILE`.
- */
-export const TITLE_POS: { x: number; y: number } = tileCenter(TITLE_TILE);
+export const CPU_POS: { x: number; y: number } = (
+  STATIONS.find((s) => s.id === 'cpu') ?? STATIONS[0]!
+).pos;
 
 /**
  * Axis-aligned bounding box of the station layout in world px, derived from
- * the station *tile rects* (plus the title tile). The pan clamp uses this so
- * the view cannot move into empty space beyond the outermost tiles
- * (Requirement 1.8).
+ * the station *tile rects*. Drives the Home_Scene viewBox so the whole scene
+ * fits to the screen (Requirement 1.5).
  */
 export interface LayoutExtent {
   minX: number;
@@ -155,15 +199,16 @@ export interface LayoutExtent {
 }
 
 /**
- * Compute the world-coordinate extent that spans every station tile rect and
- * the title tile rect: the min of each tile's `x`/`y` and the max of each
- * tile's `x + w`/`y + h`. For the bento arrangement above this is
- * `{ minX: -920, maxX: 920, minY: -660, maxY: 660 }` (Requirements 1.20, 1.21).
+ * Compute the world-coordinate extent that spans every station tile rect: the
+ * min of each tile's `x`/`y` and the max of each tile's `x + w`/`y + h`. For
+ * the fractional nine-tile arrangement above this is
+ * `{ minX: 92, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }` (`minX`/`maxY` from
+ * `tapeStorage`, `maxX` from `stack`, `minY` from `printer`).
  */
 export function layoutExtent(
   stations: readonly StationDef[] = STATIONS,
 ): LayoutExtent {
-  const tiles: readonly TileRect[] = [TITLE_TILE, ...stations.map((s) => s.tile)];
+  const tiles: readonly TileRect[] = stations.map((s) => s.tile);
   const lefts = tiles.map((t) => t.x);
   const rights = tiles.map((t) => t.x + t.w);
   const tops = tiles.map((t) => t.y);
@@ -176,54 +221,46 @@ export function layoutExtent(
   };
 }
 
-/** A compass arrow direction used to move keyboard focus between stations. */
-export type NavDir = 'left' | 'right' | 'up' | 'down';
+/**
+ * One connector in the data-flow graph: a directed or bidirectional link
+ * between two existing stations (Requirement 15). `from`/`to` MUST both be ids
+ * present in `STATIONS` (asserted by an example test), so the overlay never
+ * dereferences a missing tile.
+ */
+export interface FlowArrow {
+  /** Source station id (must be a real `StationId` in `STATIONS`). */
+  from: StationId;
+  /** Target station id (must be a real `StationId` in `STATIONS`). */
+  to: StationId;
+  /** When true the arrow is drawn double-headed (data moves both ways). */
+  bidirectional: boolean;
+  /** When true the arrow is drawn dotted (a secondary / optional path). */
+  dotted: boolean;
+}
 
 /**
- * Pick the station that best matches moving in a compass `dir` from the station
- * at `fromIndex`, using the fixed layout positions as the single source of
- * truth. Candidates are the stations that lie on the correct side along the
- * dominant axis of `dir`; among them the nearest by straight-line distance
- * wins, which keeps arrow-key focus movement spatially intuitive (Requirement
- * 4.3). Returns the chosen station's index, or `null` when nothing lies in that
- * direction (so the caller can leave focus where it is).
- *
- * Pure: depends only on the layout positions, no React or DOM.
+ * The data-flow connector graph (Requirements 15.1–15.10): how data moves
+ * between the nine stations. Pure data — the thin grey connectors drawn as a
+ * static always-visible layer are a component concern in `FlowArrows.tsx`;
+ * only the pairs live here so the graph is testable without a DOM.
  */
-export function nextStationInDir(
-  stations: readonly StationDef[],
-  fromIndex: number,
-  dir: NavDir,
-): number | null {
-  const from = stations[fromIndex];
-  if (!from) return null;
+export const FLOW_ARROWS: readonly FlowArrow[] = [
+  { from: 'tape', to: 'cpu', bidirectional: true, dotted: false },
+  { from: 'tape', to: 'tapeStorage', bidirectional: true, dotted: false },
+  { from: 'cpu', to: 'printer', bidirectional: false, dotted: false },
+  { from: 'cpu', to: 'reader', bidirectional: true, dotted: false },
+  { from: 'reader', to: 'cardOutput', bidirectional: false, dotted: false },
+  { from: 'cardOutput', to: 'stack', bidirectional: false, dotted: false },
+  { from: 'stack', to: 'reader', bidirectional: false, dotted: true },
+  { from: 'keypunch', to: 'sorter', bidirectional: false, dotted: false },
+  { from: 'sorter', to: 'reader', bidirectional: false, dotted: false },
+];
 
-  let best: number | null = null;
-  let bestDist = Infinity;
-
-  for (let i = 0; i < stations.length; i++) {
-    if (i === fromIndex) continue;
-    const to = stations[i]!;
-    const dx = to.pos.x - from.pos.x;
-    const dy = to.pos.y - from.pos.y;
-
-    // Require the candidate to lie on the correct side along the dir's axis.
-    const onSide =
-      dir === 'left'
-        ? dx < 0
-        : dir === 'right'
-          ? dx > 0
-          : dir === 'up'
-            ? dy < 0
-            : dy > 0;
-    if (!onSide) continue;
-
-    const dist = Math.hypot(dx, dy);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = i;
-    }
-  }
-
-  return best;
+/**
+ * Every `FLOW_ARROWS` entry whose `from` or `to` equals `id`. Pure: no React or
+ * DOM. Retained for incidental per-station affordances; arrows are drawn
+ * statically and are always visible regardless of focus (Requirement 15.17).
+ */
+export function arrowsForStation(id: StationId): FlowArrow[] {
+  return FLOW_ARROWS.filter((a) => a.from === id || a.to === id);
 }

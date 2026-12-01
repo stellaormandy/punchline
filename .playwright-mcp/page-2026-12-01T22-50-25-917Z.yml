@@ -1,0 +1,35 @@
+- generic [ref=f8e3]:
+  - 'application "Punchline room: pan to explore the machines" [ref=f8e4]':
+    - generic:
+      - button "Open Tape drive" [ref=f8e7] [cursor=pointer]:
+        - generic [ref=f8e28]: Tape drive
+      - button "Open Tape storage" [ref=f8e31] [cursor=pointer]:
+        - generic [ref=f8e62]: Tape storage
+      - button "Open Printer" [ref=f8e65] [cursor=pointer]:
+        - generic [ref=f8e88]: Printer
+      - generic [ref=f8e89]:
+        - generic [ref=f8e90]:
+          - generic [ref=f8e91]: punchline
+          - generic [ref=f8e92]: CPU
+        - button "Open CPU" [ref=f8e94] [cursor=pointer]:
+          - generic [ref=f8e114]: CPU
+      - button "Open Card output" [ref=f8e117] [cursor=pointer]:
+        - generic [ref=f8e131]: Card output
+      - button "Open Card stack" [ref=f8e134] [cursor=pointer]:
+        - generic [ref=f8e157]: Card stack
+      - button "Open Card reader" [ref=f8e160] [cursor=pointer]:
+        - generic [ref=f8e177]: Card reader
+      - button "Open Keypunch" [ref=f8e180] [cursor=pointer]:
+        - generic [ref=f8e217]: Keypunch
+      - button "Open Sorter" [ref=f8e220] [cursor=pointer]:
+        - generic [ref=f8e243]: Sorter
+  - 'navigation "Room map: jump to a machine" [ref=f8e244]':
+    - button "Jump to Tape drive" [ref=f8e245] [cursor=pointer]
+    - button "Jump to Tape storage" [ref=f8e246] [cursor=pointer]
+    - button "Jump to Printer" [ref=f8e247] [cursor=pointer]
+    - button "Jump to CPU" [ref=f8e248] [cursor=pointer]
+    - button "Jump to Card output" [ref=f8e249] [cursor=pointer]
+    - button "Jump to Card stack" [ref=f8e250] [cursor=pointer]
+    - button "Jump to Card reader" [ref=f8e251] [cursor=pointer]
+    - button "Jump to Keypunch" [ref=f8e252] [cursor=pointer]
+    - button "Jump to Sorter" [ref=f8e253] [cursor=pointer]

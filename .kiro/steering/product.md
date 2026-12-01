@@ -53,3 +53,11 @@ Polished modern iOS-style app; 1960s tape/punch-card subject matter.
 - **No third-party trademarks** in the UI, assets, or demo: do not use "IBM" or any company name or logo. Say "1960s punch cards" or "80-column punch cards".
 - No copyrighted music or images. All assets are original or properly licensed.
 - No accounts or backend needed for the MVP; everything runs in the browser.
+
+## Machine illustration style (Room stations)
+Flat, simplified versions of the real 1960s machines: recognisable shapes, no fine detail, no gradients, no logos, brand names or model numbers anywhere.
+
+- Rounded rectangles and circles, soft corners, thin outlines only where needed.
+- Palette for machines: cool grey `#CAD1D8`, cream `#F8F7F2`, charcoal `#545454`, near-black `#1B1A18`, tan `#E4CFB4`, mid grey `#B4B4B4`, signature blue `#1D49A7`. Punch cards stay tan/cream.
+- Each machine is a hand-authored inline SVG React component that closely matches the reference illustration sheet (shapes, proportions, palette). Animatable parts live in their own SVG groups (e.g. CPU lights, printer paper, tape reels and vacuum-column tape, tape rack reels, keypunch card, sorter pockets, card stack top card).
+- Use plain station names only (e.g. "Card reader"), never model numbers or brand names.

@@ -264,59 +264,177 @@ full existing suite.
   - [x] 15.7 Checkpoint - bento layout, home zoom, and mini-map
     - Run the full test suite plus `tsc` and the production build, and confirm no regressions before continuing to the card reader station. Ensure all tests pass, ask the user if questions arise.
 
-- [~] 16. Build the Card reader station decode flow (upload, drag-drop, decode)
+- [x] 16. Fractional layout, data-flow arrows, and machine illustrations
+  - [x] 16.1 Rewrite the station layout in src/lib/stations.ts for the fractional nine-tile Room
+    - Extend `StationId` with `'cpu'`, `'cardOutput'`, and `'tapeStorage'` (`cpu` is both the center/home tile AND an openable station); keep the existing ids stable so other modules keep compiling
+    - Author the nine fractional `Station_Rect`s `(fx, fy, fw, fh)` exactly as the design table (tape `.07,.28,.29,.48`; tapeStorage `.05,.80,.31,.17`; printer `.41,.03,.19,.29`; cpu `.40,.38,.22,.15`; cardOutput `.64,.16,.12,.15`; stack `.80,.07,.12,.29`; reader `.66,.38,.22,.15`; keypunch `.40,.55,.19,.33`; sorter `.66,.59,.22,.21`), convert each to raw world px with `ROOM_W = 1840` / `ROOM_H = 1160`, then subtract `TRANSLATE = { x: 938.4, y: 527.8 }` (the CPU tile center) so the world origin is the CPU tile center — document this single CPU-centered translation in a comment
+    - Derive each `StationDef.tile: TileRect` and `pos` (tile center = `{ x: tile.x + tile.w/2, y: tile.y + tile.h/2 }`, so `cpu.pos === { x: 0, y: 0 }`); export `CPU_POS = cpu.pos` and remove the old `TITLE_TILE`/`TITLE_POS` constants (home position is now `CPU_POS`)
+    - Redefine `layoutExtent` to span all nine tile rects → `{ minX: -846, maxX: 754, minY: -493, maxY: 597 }`; keep `nextStationInDir` (nearest station on the pressed side by `pos`) and the stable exports (`STATIONS`, `layoutExtent`) so keyboard nav and snap math keep working across all nine tiles
+    - _Requirements: 1.3, 1.4, 1.20, 1.21, 1.22, 1.24, 3.1, 4.3_
+
+  - [x] 16.2 Add the data-flow arrow graph as pure data in src/lib/stations.ts
+    - Add `interface FlowArrow { from: StationId; to: StationId; bidirectional: boolean; dotted: boolean }` and the `FLOW_ARROWS` constant with exactly: tape↔cpu (bidirectional), tape↔tapeStorage (bidirectional), cpu→printer, cpu↔reader (bidirectional), reader→cardOutput, cardOutput→stack, stack→reader (dotted), keypunch→sorter, sorter→reader
+    - Add the pure helper `arrowsForStation(id)` returning every `FLOW_ARROWS` entry whose `from` or `to` equals `id`; keep this module pure (no React/SVG/animation) — same file as 16.1, so sequence after it
+    - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.11_
+
+  - [x] 16.3 Add frameScale to src/lib/pan.ts for CPU-centered home framing
+    - Implement `frameScale(frame, viewport, margin?)` (pure geometry): `margin * min(viewport.w / frame.w, viewport.h / frame.h)`, default margin ≈ 0.92, returns a positive finite scale (degenerate inputs fall back to 1), with NO `maxScale` cap so the Home_View may zoom past 1:1 to fill the viewport with the framing rect
+    - Keep `fitScale`, `boundsAt`, `snapTarget`, `clampOffset`, `isWithinBounds`, and `nearestInBounds` unchanged; keep the module pure (no React/DOM)
+    - _Requirements: 1.5_
+
+  - [x]* 16.4 Update pure/property tests for the new layout and arrow graph (stations.test.ts + pan.test.ts)
+    - Update the synthetic `StationDef` generators in `pan.test.ts` for the new `StationId` union and the added `tile` field so Property 8/9/10/11 still compile and pass
+    - Assert: no two of the nine tile rects overlap; all nine tiles lie within the Room box (`0..ROOM_W`, `0..ROOM_H` before translation); the derived world rects and `layoutExtent` equal the design constants (`{ minX: -846, maxX: 754, minY: -493, maxY: 597 }`, `cpu.pos === {0,0}`); every `FLOW_ARROWS` entry references two existing station ids
+    - **Property 10: Snap always lands on a station-or-home within bounds** (re-verify with the nine-station layout) — **Validates: Requirements 1.12, 1.15, 1.16**
+    - **Property 11: Fit scale fits the extent within the viewport** plus a `frameScale` example/property that the framing rect scaled by the result fits the viewport — **Validates: Requirements 1.5**
+    - Tag property tests with `// Feature: punchline-room, Property 10` / `Property 11`
+    - _Requirements: 1.5, 1.21, 1.22, 16.10_
+
+  - [x] 16.5 Author the nine hand-authored machine SVG components in src/components/illustrations/
+    - Create `CpuSvg`, `CardReaderSvg`, `CardOutputSvg`, `PrinterSvg`, `TapeDriveSvg`, `TapeStorageSvg`, `KeypunchSvg`, `SorterSvg`, `CardStackSvg` as inline-SVG React components that recreate ONLY the flat shapes/proportions/palette of the user's flat tape-drive drawing and the illustration sheet (table of machines): flat fills, no gradients, no fine detail, palette `#CAD1D8`, `#F8F7F2`, `#545454`, `#1B1A18`, `#E4CFB4`, `#B4B4B4`, `#1D49A7` (cards stay tan/cream); NO trademarks, brand names, or model numbers
+    - Do NOT copy any detail, text, or logo from the photo of real tape drives (background inspiration only); do NOT add callout boxes or leader lines (those belong to the later station focus-mode step — this task is layout, style, and art only)
+    - Expose stable named animatable groups (via `data-anim` or a stable class) for each machine's moving parts: CPU lights, printer paper, tape-drive reels + vacuum-column tape, tape-storage rack reels, keypunch card, sorter pockets, card-stack top card
+    - Update `src/components/illustrations/index.ts` to map every `StationId` (including the new `cpu`, `cardOutput`, `tapeStorage`) to its component, replacing the placeholder art
+    - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 5.6_
+
+  - [x] 16.6 Build the FlowArrows overlay component (src/components/FlowArrows.tsx)
+    - Render `FLOW_ARROWS` as rounded grey connectors in world space between the two endpoints' tile rects (elbow path with rounded corners/caps and an arrowhead marker; both ends for bidirectional; `stroke-dasharray` for the dotted stack→reader link)
+    - Hidden by default (opacity 0); on a focused/hovered station, fade in only `arrowsForStation(focusedId)` with a gentle flow animation (animated `stroke-dashoffset`); under reduced motion show the connected arrows statically (immediate, full opacity, no fade/flow)
+    - Receive `{ focusedId, reducedMotion }` plus the station layout; keep the graph data in `src/lib` (depends on 16.2)
+    - _Requirements: 16.11, 16.12, 16.13, 16.14_
+
+  - [x] 16.7 Update Room.tsx for the nine tiles, CPU home framing, and the arrow overlay
+    - Render the nine stations as absolutely-positioned world-space tiles sized strictly from each `tile` rect (`left`/`top`/`width`/`height`), with `box-sizing: border-box`, `overflow: hidden`, and clipped content so tile content never spills (fixes the overflow bug); mount the correct machine SVG per station
+    - Render the "punchline" wordmark and a "CPU" label inside the CPU tile's own box; treat a snap to the home region as `focusedId = null` while an explicit tap/Enter on the CPU tile opens the CPU panel (`focusedId = 'cpu'`)
+    - Compute `homeScale = frameScale(Home_Framing_Rect, viewport, FRAME_MARGIN)` with `Home_Framing_Rect = { x: -423, y: -238, w: 865, h: 534 }`, home offset `{ x: -CPU_POS.x * homeScale, y: -CPU_POS.y * homeScale } = {0,0}` centered on the CPU tile (supersedes the old ×1.5 home zoom); mount `FlowArrows` keyed to the focused/hovered station
+    - Keep drag-to-snap, blank-canvas click-to-home (<5px), Escape-to-home, the visually hidden Back-to-room control, arrow-key panning, the mini-map, and reduced-motion behavior working (depends on 16.1, 16.3, 16.5, 16.6)
+    - _Requirements: 1.5, 1.17, 1.18, 1.23, 1.24, 1.25, 1.26, 2.2, 2.3, 2.4, 3.1, 16.12, 16.13, 17.8_
+
+  - [x] 16.8 Add tile/arrow/CPU CSS to src/styles/app.css
+    - Style the world-space tiles so the surface fills the rect with `overflow: hidden` (rounded rectangle, soft shadow, white/very-light surface on the always-light dot-grid), add the arrow overlay layer styling, and place the CPU wordmark + "CPU" label inside the CPU tile
+    - Keep the always-light `.room-scope` theme scope and dot-grid intact; this is the sole `app.css`-editing task in its wave (depends on 16.7)
+    - _Requirements: 1.19, 1.23, 1.25, 1.26, 5.6, 16.11_
+
+  - [x]* 16.9 Update example tests for the nine-tile layout (Room.test.tsx + MiniMap.test.tsx)
+    - Assert the Home_View centers on the CPU tile and frames the sub-rect (`homeScale === frameScale(Home_Framing_Rect, viewport, FRAME_MARGIN)`, offset ≈ `{0,0}`); tiles render at their world rects with `overflow: hidden`; the mini-map shows nine markers; `FlowArrows` reveals the arrows connected to the focused station (static under reduced motion)
+    - Keep the existing interaction assertions (blank-click/Escape/hidden-back/open-station) green (depends on 16.7)
+    - _Requirements: 1.5, 1.23, 3.1, 16.12, 16.13_
+
+  - [x] 16.10 Checkpoint - UI verification (fractional layout, arrows, machine art)
+    - Run the full test suite plus `tsc` and the production build; then, with the dev server running, open http://localhost:5173 in the Playwright browser and screenshot desktop (1440×900) and mobile (390×844); check for overlapping tiles, cut-off content, and console errors and fix before marking done. Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 17. Rendering fixes (boxless tiles, no CPU labels, focus art, arrow geometry) and E2E layout checks
+  - [x] 17.1 Remove tile boxes, scope the focus ring to keyboard, drop CPU direction labels, and keep focused art intact
+    - In `src/components/StationFrame.tsx`, keep the hit/focus area equal to the tile rect and the visually hidden `Back_To_Room_Control`; add the stable component selector hooks the E2E harness targets: `data-station="{id}"` and `data-testid="station-{id}"` on each station tile, `data-role="machine"` on each illustration root, `data-testid="station-label-{id}"` on each station name label, and `data-testid="back-to-room"` on the hidden Back-to-room button
+    - In `src/components/Room.tsx`, stop rendering the `.room__hints` / `.room__hint` directional arrow-hint labels and remove the now-unused `DIR_ARROW` import so no directional hint labels appear within the CPU tile or elsewhere
+    - In `src/styles/app.css`, remove the station and CPU tile box surfaces (border, background, card surface, rounded radius) and their hover/active shadows; remove the `.room__hints` / `.room__hint` CSS; show the focus ring only under `:focus-visible` (no ring on mouse hover or click); neutralize the `.station-frame.is-focused` fixed full-screen scrolling panel so the focused state keeps the enlarged machine illustration and name label visible with no scrollbar on any label element (the illustration is never swapped for a shrunken scrolling text box)
+    - _Requirements: 1.6, 1.19, 1.23, 1.24, 1.25, 1.26, 1.27, 1.28, 1.29, 2.8, 2.9, 2.10, 2.11, 5.4, 5.6_
+
+  - [x] 17.2 Refine the data-flow arrow geometry in src/components/FlowArrows.tsx
+    - Draw each connector with a thinner stroke (~3 world px) and proportionally smaller arrowheads attached to the line ends via SVG `marker` elements (`markerUnits="userSpaceOnUse"`, `refX`/`refY` at the arrowhead tip, `orient="auto"`) so each head's tip sits exactly on the path endpoint with no gap between head and line
+    - Compute each endpoint from the two stations' tile rects: offset the endpoint a small gap (~8–16 world px) outward from each tile's facing edge so the arrow starts and ends just outside the connected tiles, never overlapping a tile rect and never floating in empty space; a bidirectional arrow sets a head at both ends (`marker-start` + `marker-end`), a one-way arrow sets only `marker-end` at the destination
+    - Keep the hidden-by-default, reveal-on-focus fade/flow animation, the reduced-motion static behavior, and the dotted stack→reader style; expose `data-arrow="{from}->{to}"` on each connector path/group for the E2E test
+    - _Requirements: 16.11, 16.12, 16.13, 16.14, 16.15, 16.16, 16.17, 16.18_
+
+  - [x] 17.3 Add the Playwright E2E harness separate from the Vitest suite
+    - Add `@playwright/test` as a dev dependency and a `test:e2e` script to `package.json`
+    - Create `playwright.config.ts` with `testDir: 'tests/e2e'`, a `webServer` that runs `npm run dev` at `http://localhost:5173`, and a matching `baseURL`
+    - Exclude `tests/e2e/**` from the Vitest config so the unit/property suite never attempts to run the E2E specs
+    - _Requirements: 18.1_
+
+  - [x] 17.4 Write the E2E layout spec tests/e2e/room-layout.spec.ts (the E2E_Layout_Check)
+    - Load the app and, at the Home_View and at each focused station, read the real on-screen bounding boxes via Playwright using the `data-role="machine"`, `data-testid="station-label-{id}"`, and `data-arrow="{from}->{to}"` hooks from 17.1/17.2
+    - Assert (a) no two machine or label bounding boxes overlap (pairwise box intersection is empty), (b) every machine and label is visible (non-zero width and height), and (c) every revealed data-flow arrow's endpoints are adjacent to the tile rects of its two connected stations within a fixed pixel tolerance
+    - Depends on 17.1, 17.2, 17.3
+    - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
+
+  - [ ] 17.5 Checkpoint - UI verification (boxless tiles, arrows, E2E layout)
+    - Run the unit/property suite (`vitest --run`), `tsc`, and the production build; run the Playwright E2E (`npm run test:e2e`); then, with the dev server running, open http://localhost:5173 in the Playwright browser and screenshot desktop (1440×900) and mobile (390×844), verifying at the Home_View and at each focused station that no machines or labels overlap and nothing is cut off, with no console errors. Fix any issue before marking done. Ensure all tests pass, ask the user if questions arise.
+    - _Requirements: 18.7_
+
+  - [x] 17.6 Delete the pan/mini-map system and trim stations.ts to top-left world coords
+    - Delete `src/lib/pan.ts`, `src/components/usePan.ts`, `src/components/MiniMap.tsx`, `tests/pan.test.ts`, and `tests/MiniMap.test.tsx`
+    - In `src/lib/stations.ts`, drop the CPU-centered `TRANSLATE` so tiles live in natural top-left world coords `[0..ROOM_W]×[0..ROOM_H]`, with `layoutExtent = { minX: 92, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }` and `pos = tile center`; keep `ROOM_W`/`ROOM_H`, `STATIONS`, `CPU_POS`, `FLOW_ARROWS`, `arrowsForStation`; remove `nextStationInDir` (no caller after pan removal)
+    - _Requirements: 1.6, 3.1_
+
+  - [x] 17.7 Rewrite FlowArrows.tsx as a static always-visible arrow layer inside the scene
+    - Rewrite `src/components/FlowArrows.tsx` to render every `FLOW_ARROWS` entry as a static `<path>` inside the Home_Scene SVG world space: rect-edge to rect-edge with a small outward gap, thin light-grey stroke, straight or single-elbow, small attached arrowheads (markers at both ends for bidirectional, `marker-end` only one-way, `stroke-dasharray` for the dotted stack→reader link), `data-arrow="{from}->{to}"` on each path/group
+    - Remove the `focusedId`/reveal/fade/flow animation and the hidden-by-default state; arrows are always visible (depends on 17.6 for the top-left layout)
+    - _Requirements: 15.1, 15.12, 15.13, 15.14, 15.15, 15.16, 15.17_
+
+  - [x] 17.8 Rewrite Room.tsx as the fixed fit-to-screen Home_Scene + Focus_Mode
+    - Rewrite `src/components/Room.tsx` as one inline `<svg>` with `viewBox` = padded `layoutExtent` (+ `SCENE_PAD`), `preserveAspectRatio="xMidYMid meet"`, sized `width:100%;height:100%` to fit the viewport and center, on the dot-grid background; no pan/drag/snap/mini-map
+    - Draw the static `FlowArrows` `<path>` layer first (behind), then nine `<foreignObject>` tiles at each station's world `tile` rect, each hosting the machine illustration + name label + a focusable boxless button carrying the `data-station`/`data-testid`/`data-role` hooks sized to the full rect
+    - Keep the Room state machine: click or Enter on a station zooms into Focus_Mode via a scene transform (Framer Motion spring, instant under reduced motion); click empty space or Escape returns to Home; stations reachable via Tab in DOM order; keep `StationFrame` focused behavior (art + label, hidden Back-to-room, no-scroll label) and the `DeckStoreProvider` wrapper (mounts `FlowArrows` from 17.7)
+    - _Requirements: 1.1, 1.4, 1.5, 1.6, 1.7, 2.1, 2.3, 2.4, 2.7, 3.1, 3.2, 4.1, 13.3_
+
+  - [ ]* 17.9 Update unit and E2E layout tests for the fixed scene and top-left layout
+    - In `tests/stations.test.ts`, assert the top-left world rects and `layoutExtent = { minX: 92, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }`, no two tiles overlap, every `FLOW_ARROWS` entry references two existing station ids; remove any CPU-centered/`TRANSLATE` and pan assertions
+    - In `tests/Room.test.tsx`, remove pan/home-scale/mini-map assertions; keep station rendering, open-station/Focus_Mode, blank-click/Escape-to-home, and hidden Back-to-room checks for the new scene
+    - In `tests/e2e/room-layout.spec.ts`, assert at the Home_View every machine + label is visible and no two overlap, and each arrow starts/ends within 20px of its two machines; keep the focused-station checks
+    - _Requirements: 1.11, 1.13, 15.13, 18.2, 18.3, 18.4_
+
+  - [ ] 17.10 Checkpoint - fixed fit-to-screen scene
+    - Run `tsc`, the unit/property suite (`vitest --run`), the production build, and the Playwright E2E (`npx playwright test`) once from the terminal and confirm all green. Do NOT take Playwright-browser screenshots (the Playwright browser tool is disabled; terminal E2E only). Ensure all tests pass, ask the user if questions arise.
+    - _Requirements: 18.7_
+
+- [ ] 18. Build the Card reader station decode flow (upload, drag-drop, decode)
   - Create `src/components/stations/CardReaderStation.tsx` with a `DecodeState` machine (`idle` → `decoding` → `revealing`/`done`, or `error`), a file input control, and a drag-and-drop target that both feed one file to the existing `decodeImageFile(blob)` from `decodeImage.ts` (no change to that library), with a no-trademark "How it really worked" note
   - While decoding, show the `ReaderSvg` illustration with `TapeReelsSvg` spinning when motion is allowed and static under reduced motion
   - On success, reveal decoded characters one column at a time when motion is allowed (component-level animation driven by a character index; `src/lib` untouched) and show the full message at once under reduced motion
   - Map decode results to warnings: thrown unreadable image → error banner (7.9); `missing-card` warning → incomplete-deck banner (7.10); `unreadable-col`/`out-of-order` → per-card "card N looks corrupt" banner (7.11)
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 15.3, 15.8_
 
-- [ ] 17. Wire Then vs Now view and Save-to-stack (received) into the Card reader station
-  - [~] 17.1 Implement Then vs Now view, decoded-message lift, and Save-to-stack
+- [ ] 19. Wire Then vs Now view and Save-to-stack (received) into the Card reader station
+  - [ ] 19.1 Implement Then vs Now view, decoded-message lift, and Save-to-stack
     - On a successful decode, render the Then_Vs_Now_View from the existing `thenVsNow(message)` in `thenVsNowContent.ts` (no change to that content)
     - Lift the decoded message to Room-level state so the Printer station can show it
     - In the `done` state only (not on error), show a "Save to stack" control that calls `store.addReceivedDeck(message)` once (guard against duplicate saves), prepending the decoded deck onto the stack and persisting it with `origin` `'received'`
     - _Requirements: 7.12, 7.13, 7.14, 7.15_
 
-  - [ ]* 17.2 Write example tests for the Card reader decode UI
+  - [ ]* 19.2 Write example tests for the Card reader decode UI
     - With a mocked `decodeImageFile`: success shows the message and then-vs-now panel and feeds the printer; a thrown error shows the unreadable banner; `missing-card`/`unreadable-col` warnings show the right banner; the "Save to stack" control appears only in `done` and calls `store.addReceivedDeck(message)` once
     - _Requirements: 7.9, 7.10, 7.11, 7.12, 7.13, 7.14, 7.15_
 
-- [~] 18. Checkpoint - core loop (keypunch, stack, reader)
+- [ ] 20. Checkpoint - core loop (keypunch, stack, reader)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [~] 19. Build the Tape drives station
+- [ ] 21. Build the Tape drives station
   - Create `src/components/stations/TapeDrivesStation.tsx`: an inline-SVG cabinet with two reels that reads/writes the same shared store, with a no-trademark "How it really worked" note
   - Watch `store.lastSavedAt` and `store.lastLoadedAt`; animate the two reels spinning on a change when motion is allowed, and render a no-op visual under reduced motion
   - _Requirements: 9.1, 9.2, 9.3, 9.4_
 
-- [~] 20. Build the Printer station
+- [ ] 22. Build the Printer station
   - Create `src/components/stations/PrinterStation.tsx` that shows the most recent decoded message (from Room-level state set by the Card reader station) on a paper strip
   - Reveal the message one line at a time (Framer Motion stagger) when motion is allowed, and show it all at once under reduced motion
   - _Requirements: 10.1, 10.2, 10.3_
 
-- [~] 21. Build the Sorter station
+- [ ] 23. Build the Sorter station
   - Create `src/components/stations/SorterStation.tsx`: a segmented control for `newest | oldest | az | length` that calls `store.sortDecks(key)`, with a no-trademark "How it really worked" note
   - Animate cards "flying into bins" before the stack settles into the new order when motion is allowed, and apply the ordering with no animation under reduced motion
   - Ensure the Card stack reflects the new order and that `'received'` decks are ordered together with `'created'` decks under the same criterion
   - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8_
 
-- [~] 22. Verify no regressions against the existing test suite
+- [ ] 24. Verify no regressions against the existing test suite
   - Run the full existing suite (`hollerith`, `deck`, `geometry`, `render`, `decodeImage`, `imageRoundTrip`, `thenVsNowContent`, `explainCol`, `setup`) with `vitest --run` and confirm it passes unmodified, preserving the Hollerith encoding (80 columns, 12 rows), the shared deck image format (geometry + corner fiducials), and image round-trip behavior
   - Do not edit any existing test; this task only runs them and confirms the new/bug-fix code is additive
   - _Requirements: 15.4, 15.5, 15.6_
 
-- [~] 23. Final checkpoint - full experience
+- [ ] 25. Final checkpoint - full experience
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP; all are property-based or example/integration tests.
-- Property-based test sub-tasks (3.2, 3.3, 9.2–9.8, 14.3, 14.4) use fast-check at ≥100 runs, live under `tests/` mirroring `src/lib`, and each references a specific design property and the requirements clause it validates.
+- Property-based test sub-tasks (3.2, 3.3, 9.2–9.8, 14.3, 14.4, 16.4) use fast-check at ≥100 runs, live under `tests/` mirroring `src/lib`, and each references a specific design property and the requirements clause it validates.
 - Task 14 is the layout & interaction redesign (compact layout, fit-to-viewport Home_View, snap-on-release). It was inserted before the card reader station. Properties 10 and 11 cover the `snapTarget` and `fitScale` logic.
 - Task 15 is the bento-grid / home-zoom / mini-map-placement pass (tile rects in `stations.ts`, tile-derived `layoutExtent`, `homeScale = fitScale × HOME_ZOOM ≈ 1.5`, bento tile CSS, and the smaller bottom-right mini-map). It was inserted before the card reader station; the previous tasks 15–22 are now 16–23. Tasks 1–14 keep their numbering. Task 15 reuses Properties 10 and 11 (no new properties: the extent is tile-derived but both selectors take the extent generically).
+- Task 16 is the fractional-layout / data-flow-arrows / machine-illustration overhaul (supersedes the task-15 bento grid): the fractional nine-tile layout in `stations.ts` (CPU-centered origin, `ROOM_W=1840`/`ROOM_H=1160`, nine `Station_Rect`s → world `TileRect`s, `layoutExtent = { minX: -846, maxX: 754, minY: -493, maxY: 597 }`), the `FLOW_ARROWS` graph + `arrowsForStation`, `frameScale` + the CPU-centered Home_View framing the `Home_Framing_Rect = { x: -423, y: -238, w: 865, h: 534 }`, the nine hand-authored machine SVGs, the `FlowArrows` overlay, the tile-overflow fix, and the tile/arrow/CPU CSS. It was inserted BEFORE the card reader station; the previous tasks 16–23 are now 17–24. Tasks 1–15 keep their numbering. Task 16 reuses Properties 10 and 11 and adds a `frameScale` example/property (no new numbered property). The ART references are only the user's flat tape-drive drawing and the illustration sheet; the real-tape-drive photo is background inspiration only and must not be copied; callouts/leader-lines are deferred to a later station focus-mode step.
+- Task 17 is the rendering-bug-fix + E2E-layout pass (boxless tiles with a `:focus-visible`-only ring, no CPU direction labels, a focused state that keeps the enlarged machine art + label with no scrollbar, refined data-flow arrow geometry, and the Playwright E2E layout harness with its `data-*` selector hooks). It was inserted BEFORE the card reader station; the previous tasks 17–24 are now 18–25. Tasks 1–16 keep their numbering. Task 17 adds no new numbered property; its E2E layout check (Requirement 18) runs in the Playwright harness, kept separate from the Vitest suite. The boxless tiles (17.1), the Playwright harness (17.3), and the E2E spec (17.4) were done; they carry into block 17A.
+- Sub-tasks 17.6–17.10 simplify the Home_View to a single fit-to-screen inline-SVG scene (one `<svg>`, `viewBox` = padded `layoutExtent`, `preserveAspectRatio="xMidYMid meet"`, no pan/drag/snap/mini-map). They extend block 17 (before the card reader station; tasks 18–25 keep their numbering). They delete the whole pan/mini-map system (`pan.ts`, `usePan.ts`, `MiniMap.tsx`, and their tests), move `stations.ts` to top-left world coords with `layoutExtent = { minX: 92, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }` (no `TRANSLATE`), rewrite `FlowArrows.tsx` as a static always-visible arrow layer and `Room.tsx` as the fixed scene + Focus_Mode (mounting `FlowArrows`), and update the unit + E2E tests. The 17.10 checkpoint runs the terminal E2E only (no Playwright-browser screenshots). Encoding/deck/store/decode logic is untouched.
+- SUPERSEDED by 17.6–17.10 (no longer needed): the dynamic reveal-on-focus / fade / flow arrow behavior from 16.6 and 17.2, the pan-driven overlap/`snapTarget`/`fitScale`/`frameScale` work (3.x, 14.2–14.5, 16.3) as it applies to the Home_View, the mini-map (7.x, 15.5), `usePan`, and `nextStationInDir`. The static arrow geometry (rect-edge endpoints, attached heads, `data-arrow` hooks) and the `data-*` selector hooks from 17.1/17.2 are kept and reused by the static layer.
 - Pure logic stays in `src/lib` (`pan.ts`, `savedDecks.ts`, `stations.ts`) with no React; animations and CSS live in components/styles only.
-- The encoding, deck model, geometry, `render.ts`, and `decodeImage.ts` behavior, the shared image format, and the existing test suite are not changed; task 22 confirms non-regression.
+- The encoding, deck model, geometry, `render.ts`, and `decodeImage.ts` behavior, the shared image format, and the existing test suite are not changed; task 24 confirms non-regression.
 - The printed-text bug fix (task 2) is scheduled early alongside foundational work; the full-card-visibility fix is folded into the Room layout (task 5); task 8 removes the old tab-bar navigation.
 
 ## Task Dependency Graph
@@ -344,13 +462,27 @@ full existing suite.
     { "id": 17, "tasks": ["15.4"] },
     { "id": 18, "tasks": ["15.5", "15.6"] },
     { "id": 19, "tasks": ["15.7"] },
-    { "id": 20, "tasks": ["16"] },
-    { "id": 21, "tasks": ["17.1"] },
-    { "id": 22, "tasks": ["17.2"] },
-    { "id": 23, "tasks": ["18"] },
-    { "id": 24, "tasks": ["19", "20", "21"] },
-    { "id": 25, "tasks": ["22"] },
-    { "id": 26, "tasks": ["23"] }
+    { "id": 20, "tasks": ["16.1", "16.3", "16.5"] },
+    { "id": 21, "tasks": ["16.2"] },
+    { "id": 22, "tasks": ["16.4", "16.6"] },
+    { "id": 23, "tasks": ["16.7"] },
+    { "id": 24, "tasks": ["16.8", "16.9"] },
+    { "id": 25, "tasks": ["16.10"] },
+    { "id": 26, "tasks": ["17.1", "17.2", "17.3"] },
+    { "id": 27, "tasks": ["17.4"] },
+    { "id": 28, "tasks": ["17.5"] },
+    { "id": 29, "tasks": ["17.6"] },
+    { "id": 30, "tasks": ["17.7"] },
+    { "id": 31, "tasks": ["17.8"] },
+    { "id": 32, "tasks": ["17.9"] },
+    { "id": 33, "tasks": ["17.10"] },
+    { "id": 34, "tasks": ["18"] },
+    { "id": 35, "tasks": ["19.1"] },
+    { "id": 36, "tasks": ["19.2"] },
+    { "id": 37, "tasks": ["20"] },
+    { "id": 38, "tasks": ["21", "22", "23"] },
+    { "id": 39, "tasks": ["24"] },
+    { "id": 40, "tasks": ["25"] }
   ]
 }
 ```

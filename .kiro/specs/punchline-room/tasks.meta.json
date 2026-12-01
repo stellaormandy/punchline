@@ -704,6 +704,311 @@
         "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
         "timestamp": 1796136913264
       }
+    ],
+    "16.1 Rewrite the station layout in src/lib/stations.ts for the fractional nine-tile Room": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320711
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162326210
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162612796
+      }
+    ],
+    "16.2 Add the data-flow arrow graph as pure data in src/lib/stations.ts": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320763
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162628316
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162677813
+      }
+    ],
+    "16.3 Add frameScale to src/lib/pan.ts for CPU-centered home framing": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320813
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162327641
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162612009
+      }
+    ],
+    "16.5 Author the nine hand-authored machine SVG components in src/components/illustrations/": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320847
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162328620
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162610672
+      }
+    ],
+    "16.6 Build the FlowArrows overlay component (src/components/FlowArrows.tsx)": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320880
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162682866
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162878616
+      }
+    ],
+    "16.7 Update Room.tsx for the nine tiles, CPU home framing, and the arrow overlay": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320914
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162882113
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163107144
+      }
+    ],
+    "16.8 Add tile/arrow/CPU CSS to src/styles/app.css": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320947
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163112005
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163487321
+      }
+    ],
+    "16.10 Checkpoint - UI verification (fractional layout, arrows, machine art)": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162320994
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163489584
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163870832
+      }
+    ],
+    "16.4 Update pure/property tests for the new layout and arrow graph (stations.test.ts + pan.test.ts)": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162681949
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796162877945
+      }
+    ],
+    "16.9 Update example tests for the nine-tile layout (Room.test.tsx + MiniMap.test.tsx)": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163113031
+      },
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163488765
+      }
+    ],
+    "16. Fractional layout, data-flow arrows, and machine illustrations": [
+      {
+        "executionId": "1508dc7f-87b5-4a0d-8db7-66492249d89e",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796163870880
+      }
+    ],
+    "17.1 Remove tile boxes, scope the focus ring to keyboard, drop CPU direction labels, and keep focused art intact": [
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164826734
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164831959
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796165220779
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796166019407
+      },
+      {
+        "executionId": "a0ad4b9b-26d0-49c0-801b-cd0ddd57032c",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796166209031
+      },
+      {
+        "executionId": "ee4404e4-d003-49b7-8f34-b9645c6720f8",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796166383927
+      },
+      {
+        "executionId": "252ba591-0ee1-4604-b843-bc05f1847511",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796166434618
+      },
+      {
+        "executionId": "90a9177c-d5a4-49f8-9645-d6d0322789ae",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796166712655
+      },
+      {
+        "executionId": "3c4138aa-71fa-41be-810a-dcd9b2b1b9a1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796167681617
+      }
+    ],
+    "17.2 Refine the data-flow arrow geometry in src/components/FlowArrows.tsx": [
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164826799
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164833001
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796165222071
+      }
+    ],
+    "17.3 Add the Playwright E2E harness separate from the Vitest suite": [
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164826843
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164833692
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796165222819
+      }
+    ],
+    "17.4 Write the E2E layout spec tests/e2e/room-layout.spec.ts (the E2E_Layout_Check)": [
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164826882
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796165227157
+      },
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796166018102
+      }
+    ],
+    "17.5 Checkpoint - UI verification (boxless tiles, arrows, E2E layout)": [
+      {
+        "executionId": "3b443bdc-82dd-4e91-9ffd-06d44e4bda86",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796164826945
+      }
+    ],
+    "17.6 Delete the pan/mini-map system and trim stations.ts to top-left world coords": [
+      {
+        "executionId": "3c4138aa-71fa-41be-810a-dcd9b2b1b9a1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796167694229
+      },
+      {
+        "executionId": "3c4138aa-71fa-41be-810a-dcd9b2b1b9a1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796168020107
+      }
+    ],
+    "17.7 Rewrite FlowArrows.tsx as a static always-visible arrow layer inside the scene": [
+      {
+        "executionId": "3c4138aa-71fa-41be-810a-dcd9b2b1b9a1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796168021515
+      }
+    ],
+    "17.8 Rewrite Room.tsx as the fixed fit-to-screen Home_Scene + Focus_Mode": [
+      {
+        "executionId": "3c4138aa-71fa-41be-810a-dcd9b2b1b9a1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796168022445
+      }
+    ],
+    "17.9 Update unit and E2E layout tests for the fixed scene and top-left layout": [
+      {
+        "executionId": "3c4138aa-71fa-41be-810a-dcd9b2b1b9a1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796168023381
+      }
     ]
   }
 }

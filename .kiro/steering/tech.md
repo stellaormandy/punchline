@@ -67,3 +67,9 @@ We generate the image, so we control its exact geometry and that makes decoding 
 ## Quality bar
 - Lighthouse-friendly: fast load, accessible (labels, keyboard navigation, sufficient contrast, alt text on card images).
 - No console errors. Strict TypeScript, no `any`.
+
+## UI verification (after any UI or layout change)
+After any UI or layout change, open http://localhost:5173 with the Playwright browser, take screenshots at desktop (1440x900) and mobile (390x844) sizes, and check for overlapping tiles, cut-off content and console errors before marking a task done.
+
+## Credit budget
+Keep explanations short, avoid re-reading files you've already read, batch related edits together, don't re-run the full test suite after every small change (run it once at the end of a step), and only take Playwright screenshots once at the end of each step. If a fix fails twice, stop and ask me instead of retrying.

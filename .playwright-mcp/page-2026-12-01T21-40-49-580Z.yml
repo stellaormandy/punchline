@@ -1,0 +1,37 @@
+- generic [ref=e3]:
+  - 'application "Punchline room: pan to explore the machines" [ref=e4]':
+    - generic:
+      - generic [ref=e5]:
+        - generic [ref=e6]: punchline
+        - list "Directions to the machines":
+          - listitem:
+            - generic: Tape Drives
+          - listitem:
+            - generic: Printer
+          - listitem:
+            - generic: Card Stack
+          - listitem:
+            - generic: Card Reader
+          - listitem:
+            - generic: Sorter
+          - listitem:
+            - generic: Keypunch
+      - button "Open Tape Drives" [ref=e9] [cursor=pointer]:
+        - generic [ref=e29]: Tape Drives
+      - button "Open Printer" [ref=e32] [cursor=pointer]:
+        - generic [ref=e42]: Printer
+      - button "Open Card Stack" [ref=e45] [cursor=pointer]:
+        - generic [ref=e58]: Card Stack
+      - button "Open Card Reader" [ref=e61] [cursor=pointer]:
+        - generic [ref=e69]: Card Reader
+      - button "Open Sorter" [ref=e72] [cursor=pointer]:
+        - generic [ref=e83]: Sorter
+      - button "Open Keypunch" [ref=e86] [cursor=pointer]:
+        - generic [ref=e105]: Keypunch
+  - 'navigation "Room map: jump to a machine" [ref=e106]':
+    - button "Jump to Tape Drives" [ref=e107] [cursor=pointer]
+    - button "Jump to Printer" [ref=e108] [cursor=pointer]
+    - button "Jump to Card Stack" [ref=e109] [cursor=pointer]
+    - button "Jump to Card Reader" [ref=e110] [cursor=pointer]
+    - button "Jump to Sorter" [ref=e111] [cursor=pointer]
+    - button "Jump to Keypunch" [ref=e112] [cursor=pointer]
