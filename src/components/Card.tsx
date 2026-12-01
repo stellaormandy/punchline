@@ -78,6 +78,13 @@ export function Card({
   const cut = 40 * scale;
   const fontSize = Math.max(9, 24 * scale);
 
+  // Printed glyph height in card-space (unscaled), matching the 24 px base
+  // used for fontSize. Used to lift printed text fully above Row 12's holes.
+  const printedTextHeight = 24;
+  // Baseline of the printed row, in card-space px from the top edge: placed so
+  // the glyphs sit entirely above the top edge of the Row-12 hole rectangle.
+  const printedTop = rowY(12) - HOLE_H / 2 - printedTextHeight;
+
   return (
     <div
       className={`punch-card ${className ?? ''}`}
@@ -107,7 +114,7 @@ export function Card({
           className="punch-card__printed"
           style={{
             left: `${colX(col) * scale}px`,
-            top: `${(rowY(12) - 30) * scale}px`,
+            top: `${printedTop * scale}px`,
             fontSize: `${fontSize}px`,
           }}
           aria-hidden="true"

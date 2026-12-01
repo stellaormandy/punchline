@@ -1,0 +1,28 @@
+/* =====================================================================
+   illustration.css — shared styling for the flat station illustrations.
+
+   Station illustrations are inline-SVG flat machine graphics with rounded
+   shapes and soft shadows (Requirement 5.4). They use the Room's light
+   `--color-*` tokens so they stay on-theme, and are decorative by default
+   (the StationFrame supplies the accessible name).
+   ===================================================================== */
+
+.station-illustration {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 320px;
+  /* Soft shadow on the whole illustration for the flat, floating look. */
+  filter: drop-shadow(0 10px 24px rgba(28, 28, 30, 0.14));
+}
+
+/* Illustration fill palette, derived from Room tokens with manila accents. */
+.station-illustration {
+  --ill-body: #e5e5ea;
+  --ill-body-2: #d1d1d6;
+  --ill-outline: #1c1c1e;
+  --ill-accent: var(--color-accent, #007aff);
+  --ill-manila: #f5f0d8;
+  --ill-manila-edge: #c8b97a;
+  --ill-dark: #3c3c43;
+}

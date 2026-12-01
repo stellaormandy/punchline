@@ -16,7 +16,16 @@ import { Keypunch } from '../components/Keypunch.js';
 import { BottomSheet } from '../components/BottomSheet.js';
 import { HoleTooltip } from '../components/HoleTooltip.js';
 
-export function Compose() {
+export interface ComposeProps {
+  /**
+   * Called when a deck is finished (punched) with the sanitised message text.
+   * Used by the Keypunch station to persist the new deck to the saved-decks
+   * store. Optional so the standalone Compose flow is unchanged when omitted.
+   */
+  onDeckFinished?: (message: string) => void;
+}
+
+export function Compose({ onDeckFinished }: ComposeProps = {}) {
   const [rawInput, setRawInput] = useState('');
   const [isAnimating, setIsAnimating] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -80,7 +89,10 @@ export function Compose() {
     if (sanitised.text.length === 0) return;
     setIsAnimating(true);
     setActiveCardIndex(0);
-  }, [sanitised]);
+    // The deck is finished once the user commits the punch and the message is
+    // valid; hand the sanitised text to the station so it can save the deck.
+    onDeckFinished?.(sanitised.text);
+  }, [sanitised, onDeckFinished]);
 
   const handleAnimDone = useCallback(() => {
     setIsAnimating(false);

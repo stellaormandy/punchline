@@ -1,0 +1,475 @@
+{
+  "pbtResults": {
+    "3.2 Write property test for pan clamp bounds (pan.test.ts)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796097859270
+    },
+    "3.3 Write property test for clamp idempotence and nearestInBounds projection (pan.test.ts)": {
+      "status": "passed",
+      "lastRunTimestamp": 1796097860196
+    }
+  },
+  "executionHistory": {
+    "1. Establish Room foundation: always-light theme scope, dot-grid background, and layout constants": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683382
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097691261
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097778844
+      }
+    ],
+    "2. Fix Card.tsx printed-text overlap with Row 12 (DOM-only bug fix)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683424
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097692218
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097780358
+      }
+    ],
+    "3.1 Implement clampOffset, isWithinBounds, and nearestInBounds": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683481
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097693187
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097781052
+      }
+    ],
+    "4. Implement the usePan hook (pointer wiring, inertia, spring-back, reduced motion)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683512
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097788632
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097901970
+      }
+    ],
+    "5.1 Implement the Room canvas, StationFrame, and overview↔focused state machine": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683546
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097906731
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098250892
+      }
+    ],
+    "6. Add keyboard navigation for the Room and stations": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683582
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098254557
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098463801
+      }
+    ],
+    "7.1 Implement the MiniMap schematic and jump-to behavior": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683633
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098255487
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098464680
+      }
+    ],
+    "8. Replace App.tsx tab-bar navigation with the Room shell": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683670
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099511373
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099586703
+      }
+    ],
+    "9.1 Implement serialize/deserialize, hydrate, sort, and pure reducers": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683704
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099240877
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099334579
+      }
+    ],
+    "10. Implement the DeckStoreProvider / useDeckStore hook with persistence": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683736
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099338783
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099499935
+      }
+    ],
+    "11. Checkpoint - foundation and store": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683765
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099604225
+      }
+    ],
+    "12. Build the Keypunch station (wrap existing Compose)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683800
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099608433
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099693819
+      }
+    ],
+    "13.1 Implement the Card stack station UI and controls": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683834
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099608946
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099849345
+      }
+    ],
+    "14. Build the Card reader station decode flow (upload, drag-drop, decode)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683870
+      }
+    ],
+    "15.1 Implement Then vs Now view, decoded-message lift, and Save-to-stack": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683910
+      }
+    ],
+    "16. Checkpoint - core loop (keypunch, stack, reader)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097683946
+      }
+    ],
+    "17. Build the Tape drives station": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097684005
+      }
+    ],
+    "18. Build the Printer station": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097684042
+      }
+    ],
+    "19. Build the Sorter station": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097684076
+      }
+    ],
+    "20. Verify no regressions against the existing test suite": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097684110
+      }
+    ],
+    "21. Final checkpoint - full experience": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097684140
+      }
+    ],
+    "3. Implement pure pan math in src/lib/pan.ts": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097781095
+      }
+    ],
+    "3.2 Write property test for pan clamp bounds (pan.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097789564
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097902888
+      }
+    ],
+    "3.3 Write property test for clamp idempotence and nearestInBounds projection (pan.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097790482
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796097903613
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098465737
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098552245
+      }
+    ],
+    "5. Build the Room shell, station framing, and overview arrow hints": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098250931
+      }
+    ],
+    "5.2 Write example tests for Room overview, arrow-key nudge, and open/back": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098256410
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099236477
+      }
+    ],
+    "7. Build the Mini_Map and jump-to menu": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796098464719
+      }
+    ],
+    "7.2 Write example test for mini-map jump-to": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099241810
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099333666
+      }
+    ],
+    "9. Implement the shared saved-decks store logic in src/lib/savedDecks.ts": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099334619
+      }
+    ],
+    "9.2 Write property test for serialization round-trip including origin (savedDecks.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099339751
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099500854
+      }
+    ],
+    "9.3 Write property test that deserialize never throws and rejects corrupt data (savedDecks.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099343349
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099502299
+      }
+    ],
+    "9.4 Write property test that missing origin loads as 'created' (savedDecks.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099344806
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099503735
+      }
+    ],
+    "9.5 Write property test that hydration reproduces deck cards deterministically (savedDecks.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099345761
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099504647
+      }
+    ],
+    "9.6 Write property test for sort permutation, order, and stability (savedDecks.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099347281
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099506062
+      }
+    ],
+    "9.7 Write property test that addRecord grows the store and places the deck on top (savedDecks.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099348601
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099507012
+      }
+    ],
+    "9.8 Write property test that removeRecord removes exactly the chosen deck (savedDecks.test.ts)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099349218
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099507893
+      }
+    ],
+    "13. Build the Card stack station (browse, flip, select, delete, send, origin indicator)": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099849393
+      }
+    ],
+    "13.2 Write example tests for Card stack send fallback and origin indicator": [
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796099852983
+      },
+      {
+        "executionId": "ed68c43a-a471-4f5c-a82e-6bf410d686f1",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796100385787
+      }
+    ]
+  }
+}
