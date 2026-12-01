@@ -228,58 +228,95 @@ full existing suite.
   - [x] 14.8 Checkpoint - layout & interaction redesign
     - Run the full test suite plus `tsc` and the production build, and confirm no regressions before continuing to the card reader station. Ensure all tests pass, ask the user if questions arise.
 
-- [~] 15. Build the Card reader station decode flow (upload, drag-drop, decode)
+- [x] 15. Bento grid layout, home zoom, and mini-map placement
+  - [x] 15.1 Add bento tile rects to src/lib/stations.ts
+    - Add a `TileRect` type `{ x, y, w, h }` (top-left corner + size, world px) and a `tile: TileRect` field on each `StationDef`; derive `pos` as the tile center (`pos.x = tile.x + tile.w / 2`, `pos.y = tile.y + tile.h / 2`) so all existing center-based snap/focus math keeps working against `pos`
+    - Place the exact bento rects from the design (origin at the title center, `GAP = 40` world px): Tape `{ x: -920, y: -660, w: 560, h: 1320 }` (center `-640, 0`); Printer `{ x: -320, y: -660, w: 640, h: 440 }` (center `0, -440`); Card Stack `{ x: 360, y: -660, w: 560, h: 440 }` (center `640, -440`); Card Reader `{ x: 360, y: -180, w: 560, h: 360 }` (center `640, 0`); Sorter `{ x: -320, y: 220, w: 640, h: 440 }` (center `0, 440`); Keypunch `{ x: 360, y: 220, w: 560, h: 440 }` (center `640, 440`); and a `TITLE_TILE: TileRect` `{ x: -320, y: -180, w: 640, h: 360 }` (center `0, 0`) for the center/home tile (not a `StationDef`)
+    - Redefine `layoutExtent` to span the tile RECTS (min of each tile's `x`/`y`, max of each tile's `x + w`/`y + h`, including `TITLE_TILE`) → `{ minX: -920, maxX: 920, minY: -660, maxY: 660 }`, not just the centers
+    - Keep `nextStationInDir` behavior unchanged (it uses `pos`); keep `StationId`, `STATIONS`, `TITLE_POS`, and the direction assignments stable (extending `StationDef` with `tile` is additive)
+    - _Requirements: 1.19, 1.20, 1.21, 1.22, 1.23, 1.24, 1.25, 1.27, 1.28, 1.29_
+
+  - [x]* 15.2 Write/adjust example tests for the tile-based layout math (stations + pan tests)
+    - Assert the concrete tile extent is `{ minX: -920, maxX: 920, minY: -660, maxY: 660 }` and that the `STATIONS` tile rects plus `TITLE_TILE` tile the plane with `GAP = 40`: adjacent tiles are separated by the gap, no two tiles overlap, and the union bounding box equals `layoutExtent(STATIONS)`
+    - Re-verify Property 10 (`snapTarget`) and Property 11 (`fitScale`) still hold with the new extent, since both take the extent generically (no code change expected, only the extent value differs)
+    - _Requirements: 1.20, 1.21, 1.26 (design Properties 10, 11)_
+
+  - [x] 15.3 Update Room.tsx for the bento grid and home zoom
+    - Render each station (and the title) as an absolutely-positioned world-space TILE using its `tile` rect (`left`/`top`/`width`/`height` in world px) instead of a center point with `translate(-50%, -50%)`; the machine illustration fills most of the tile and the station name sits in a tile corner
+    - Compute `homeScale = fitScale(extent, viewport, margin, maxScale) * HOME_ZOOM` with `HOME_ZOOM ≈ 1.5` so the home view is ~1.5× the fit scale, centered on the title tile (home offset stays `-TITLE_POS * homeScale ≈ {0, 0}`)
+    - Derive `focusScale` so a focused station still fills the screen (from tile size vs viewport); keep snap-to-station, blank-canvas click-to-home (<5px), Escape-to-home, the visually hidden Back-to-room control, arrow-key panning, and reduced-motion behavior working
+    - _Requirements: 1.5, 1.19, 1.22, 1.23, 1.24, 1.25, 1.27, 1.28, 1.29, 1.30, 1.31, 2.2, 2.3, 2.4_
+
+  - [x] 15.4 Add bento tile CSS to src/styles/app.css (and StationFrame/illustration CSS as needed)
+    - Style the world-space tiles as rounded rectangles with a generous corner radius, soft shadow, and white/very-light surface on the dot-grid background; pack tightly with small even gaps and no empty space; the illustration fills most of the tile; the station name is pinned in a corner
+    - Keep the always-light `.room-scope` theme scope intact
+    - _Requirements: 1.19, 1.20, 1.30, 1.31, 5.6_
+
+  - [x] 15.5 Make the Mini_Map smaller, subtler, and bottom-right (MiniMap.tsx + app.css)
+    - Shrink the mini-map schematic (e.g. ~96×76 CSS px) in `MiniMap.tsx` and pin it to the bottom-right corner in `app.css`, lowering its visual prominence (reduced opacity / lighter border and shadow) so it no longer overlaps the top-right Card Stack tile
+    - Keep the schematic + viewport rectangle + jump-to behavior; update `tests/MiniMap.test.tsx` only if sizing constants it asserts changed
+    - _Requirements: 3.5, 3.6_
+
+  - [x]* 15.6 Update example tests for the bento Home_View (Room.test.tsx)
+    - Assert `homeScale === fitScale(layoutExtent(STATIONS), viewport, margin, maxScale) * HOME_ZOOM` (home loads at ~1.5× fit) and that tiles render at their world rects; keep the existing blank-click / Escape / hidden-back / open-station assertions passing with the new tile layout (mini-map non-overlap is a visual concern — skip if not unit-testable)
+    - _Requirements: 1.5, 1.19_
+
+  - [x] 15.7 Checkpoint - bento layout, home zoom, and mini-map
+    - Run the full test suite plus `tsc` and the production build, and confirm no regressions before continuing to the card reader station. Ensure all tests pass, ask the user if questions arise.
+
+- [~] 16. Build the Card reader station decode flow (upload, drag-drop, decode)
   - Create `src/components/stations/CardReaderStation.tsx` with a `DecodeState` machine (`idle` → `decoding` → `revealing`/`done`, or `error`), a file input control, and a drag-and-drop target that both feed one file to the existing `decodeImageFile(blob)` from `decodeImage.ts` (no change to that library), with a no-trademark "How it really worked" note
   - While decoding, show the `ReaderSvg` illustration with `TapeReelsSvg` spinning when motion is allowed and static under reduced motion
   - On success, reveal decoded characters one column at a time when motion is allowed (component-level animation driven by a character index; `src/lib` untouched) and show the full message at once under reduced motion
   - Map decode results to warnings: thrown unreadable image → error banner (7.9); `missing-card` warning → incomplete-deck banner (7.10); `unreadable-col`/`out-of-order` → per-card "card N looks corrupt" banner (7.11)
   - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 7.10, 7.11, 15.3, 15.8_
 
-- [ ] 16. Wire Then vs Now view and Save-to-stack (received) into the Card reader station
-  - [~] 16.1 Implement Then vs Now view, decoded-message lift, and Save-to-stack
+- [ ] 17. Wire Then vs Now view and Save-to-stack (received) into the Card reader station
+  - [~] 17.1 Implement Then vs Now view, decoded-message lift, and Save-to-stack
     - On a successful decode, render the Then_Vs_Now_View from the existing `thenVsNow(message)` in `thenVsNowContent.ts` (no change to that content)
     - Lift the decoded message to Room-level state so the Printer station can show it
     - In the `done` state only (not on error), show a "Save to stack" control that calls `store.addReceivedDeck(message)` once (guard against duplicate saves), prepending the decoded deck onto the stack and persisting it with `origin` `'received'`
     - _Requirements: 7.12, 7.13, 7.14, 7.15_
 
-  - [ ]* 16.2 Write example tests for the Card reader decode UI
+  - [ ]* 17.2 Write example tests for the Card reader decode UI
     - With a mocked `decodeImageFile`: success shows the message and then-vs-now panel and feeds the printer; a thrown error shows the unreadable banner; `missing-card`/`unreadable-col` warnings show the right banner; the "Save to stack" control appears only in `done` and calls `store.addReceivedDeck(message)` once
     - _Requirements: 7.9, 7.10, 7.11, 7.12, 7.13, 7.14, 7.15_
 
-- [~] 17. Checkpoint - core loop (keypunch, stack, reader)
+- [~] 18. Checkpoint - core loop (keypunch, stack, reader)
   - Ensure all tests pass, ask the user if questions arise.
 
-- [~] 18. Build the Tape drives station
+- [~] 19. Build the Tape drives station
   - Create `src/components/stations/TapeDrivesStation.tsx`: an inline-SVG cabinet with two reels that reads/writes the same shared store, with a no-trademark "How it really worked" note
   - Watch `store.lastSavedAt` and `store.lastLoadedAt`; animate the two reels spinning on a change when motion is allowed, and render a no-op visual under reduced motion
   - _Requirements: 9.1, 9.2, 9.3, 9.4_
 
-- [~] 19. Build the Printer station
+- [~] 20. Build the Printer station
   - Create `src/components/stations/PrinterStation.tsx` that shows the most recent decoded message (from Room-level state set by the Card reader station) on a paper strip
   - Reveal the message one line at a time (Framer Motion stagger) when motion is allowed, and show it all at once under reduced motion
   - _Requirements: 10.1, 10.2, 10.3_
 
-- [~] 20. Build the Sorter station
+- [~] 21. Build the Sorter station
   - Create `src/components/stations/SorterStation.tsx`: a segmented control for `newest | oldest | az | length` that calls `store.sortDecks(key)`, with a no-trademark "How it really worked" note
   - Animate cards "flying into bins" before the stack settles into the new order when motion is allowed, and apply the ordering with no animation under reduced motion
   - Ensure the Card stack reflects the new order and that `'received'` decks are ordered together with `'created'` decks under the same criterion
   - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8_
 
-- [~] 21. Verify no regressions against the existing test suite
+- [~] 22. Verify no regressions against the existing test suite
   - Run the full existing suite (`hollerith`, `deck`, `geometry`, `render`, `decodeImage`, `imageRoundTrip`, `thenVsNowContent`, `explainCol`, `setup`) with `vitest --run` and confirm it passes unmodified, preserving the Hollerith encoding (80 columns, 12 rows), the shared deck image format (geometry + corner fiducials), and image round-trip behavior
   - Do not edit any existing test; this task only runs them and confirms the new/bug-fix code is additive
   - _Requirements: 15.4, 15.5, 15.6_
 
-- [~] 22. Final checkpoint - full experience
+- [~] 23. Final checkpoint - full experience
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP; all are property-based or example/integration tests.
 - Property-based test sub-tasks (3.2, 3.3, 9.2–9.8, 14.3, 14.4) use fast-check at ≥100 runs, live under `tests/` mirroring `src/lib`, and each references a specific design property and the requirements clause it validates.
-- Task 14 is the layout & interaction redesign (compact layout, fit-to-viewport Home_View, snap-on-release). It was inserted before the card reader station; the previous tasks 14–21 are now 15–22. Properties 10 and 11 cover the new `snapTarget` and `fitScale` logic.
-- Pure logic stays in `src/lib` (`pan.ts`, `savedDecks.ts`) with no React; animations live in components only.
-- The encoding, deck model, geometry, `render.ts`, and `decodeImage.ts` behavior, the shared image format, and the existing test suite are not changed; task 20 confirms non-regression.
+- Task 14 is the layout & interaction redesign (compact layout, fit-to-viewport Home_View, snap-on-release). It was inserted before the card reader station. Properties 10 and 11 cover the `snapTarget` and `fitScale` logic.
+- Task 15 is the bento-grid / home-zoom / mini-map-placement pass (tile rects in `stations.ts`, tile-derived `layoutExtent`, `homeScale = fitScale × HOME_ZOOM ≈ 1.5`, bento tile CSS, and the smaller bottom-right mini-map). It was inserted before the card reader station; the previous tasks 15–22 are now 16–23. Tasks 1–14 keep their numbering. Task 15 reuses Properties 10 and 11 (no new properties: the extent is tile-derived but both selectors take the extent generically).
+- Pure logic stays in `src/lib` (`pan.ts`, `savedDecks.ts`, `stations.ts`) with no React; animations and CSS live in components/styles only.
+- The encoding, deck model, geometry, `render.ts`, and `decodeImage.ts` behavior, the shared image format, and the existing test suite are not changed; task 22 confirms non-regression.
 - The printed-text bug fix (task 2) is scheduled early alongside foundational work; the full-card-visibility fix is folded into the Room layout (task 5); task 8 removes the old tab-bar navigation.
 
 ## Task Dependency Graph
@@ -302,13 +339,18 @@ full existing suite.
     { "id": 12, "tasks": ["14.6"] },
     { "id": 13, "tasks": ["14.7"] },
     { "id": 14, "tasks": ["14.8"] },
-    { "id": 15, "tasks": ["15"] },
-    { "id": 16, "tasks": ["16.1"] },
-    { "id": 17, "tasks": ["16.2"] },
-    { "id": 18, "tasks": ["17"] },
-    { "id": 19, "tasks": ["18", "19", "20"] },
-    { "id": 20, "tasks": ["21"] },
-    { "id": 21, "tasks": ["22"] }
+    { "id": 15, "tasks": ["15.1"] },
+    { "id": 16, "tasks": ["15.2", "15.3"] },
+    { "id": 17, "tasks": ["15.4"] },
+    { "id": 18, "tasks": ["15.5", "15.6"] },
+    { "id": 19, "tasks": ["15.7"] },
+    { "id": 20, "tasks": ["16"] },
+    { "id": 21, "tasks": ["17.1"] },
+    { "id": 22, "tasks": ["17.2"] },
+    { "id": 23, "tasks": ["18"] },
+    { "id": 24, "tasks": ["19", "20", "21"] },
+    { "id": 25, "tasks": ["22"] },
+    { "id": 26, "tasks": ["23"] }
   ]
 }
 ```

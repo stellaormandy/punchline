@@ -48,6 +48,7 @@ import {
 import {
   STATIONS,
   TITLE_POS,
+  TITLE_TILE,
   layoutExtent,
   nextStationInDir,
   type NavDir,
@@ -85,17 +86,43 @@ function stationControls(id: StationId) {
   }
 }
 
-/** Zoom scale applied to the world when a station is focused (> homeScale). */
+/**
+ * Zoom scale applied to the world when a station is focused.
+ *
+ * Focusing a station must fill the screen with it. The bento tiles are ~360–640
+ * world px across; at FOCUS_SCALE a ~560×440 tile is ~900×700 screen px, which
+ * comfortably dominates a phone/desktop viewport, and `focusScale > homeScale`
+ * holds for every realistic viewport (the home scale tops out around
+ * `HOME_MAX_SCALE × HOME_ZOOM = 1.5`, and in practice is well below that on a
+ * room this wide). A single constant keeps the zoom model simple per the design.
+ */
 const FOCUS_SCALE = 1.6;
 
 /**
+ * Home-zoom factor applied AFTER `fitScale` to derive the Home_View scale
+ * (`homeScale = Fit_Scale × HOME_ZOOM`). The Home_View is intentionally a
+ * partially-zoomed, title-centred view at ~1.5× the fit-to-screen scale, so the
+ * user drags to explore the rest of the room rather than seeing it all at once
+ * (Requirement 1.5, Home_Scale). This factor is applied here, not inside
+ * `fitScale`, so the pure fit geometry stays unchanged; `homeScale` MAY exceed
+ * 1 and is deliberately NOT clamped (the HOME_MAX_SCALE cap applies only to
+ * `fitScale`'s own output, before the ×1.5).
+ */
+const HOME_ZOOM = 1.5;
+
+/**
  * World-px breathing room added around the layout extent when computing the
- * Home_View fit scale, so the outermost (large) machines are not clipped at the
- * viewport edges. Roughly a station half-size at the compact layout.
+ * Home_View fit scale, so the outermost tiles are not clipped at the viewport
+ * edges. The bento extent is 1840×1320 world px; FIT_MARGIN ≈ a station
+ * half-size, a sensible frame around that box.
  */
 const FIT_MARGIN = 360;
 
-/** Maximum Home_View scale: never zoom the overview in past 1:1. */
+/**
+ * Cap passed to `fitScale`: its fit-to-viewport output never exceeds 1:1. This
+ * bounds the *fit* scale only; the Home_View scale is `Fit_Scale × HOME_ZOOM`
+ * and may exceed 1 by design (see HOME_ZOOM).
+ */
 const HOME_MAX_SCALE = 1;
 
 /**
@@ -170,11 +197,16 @@ export function Room({ stations = STATIONS }: RoomProps) {
 
   const extent = useMemo(() => layoutExtent(stations), [stations]);
 
-  // Home_View = fit the whole compact room (grown by a station half-size) into
-  // the viewport, capped at 1:1 (Requirement 1.5). The home transform centres
-  // the title: offset = -TITLE_POS * homeScale (TITLE_POS is the origin).
+  // Home_View scale = the fit-to-viewport scale (the tile extent grown by
+  // FIT_MARGIN, capped at 1:1) × HOME_ZOOM, so Home loads partially zoomed in
+  // (~1.5× fit) and the user drags to explore (Requirement 1.5). The ×1.5 is
+  // applied AFTER fitScale, so `homeScale` may exceed 1 — intentional, not
+  // clamped. The home transform centres the title: offset = -TITLE_POS *
+  // homeScale (TITLE_POS is the world origin, so this is ≈ {0,0}), which is
+  // always inside boundsAt(extent, homeScale) since the extent straddles the
+  // origin.
   const homeScale = useMemo(
-    () => fitScale(extent, viewport, FIT_MARGIN, HOME_MAX_SCALE),
+    () => fitScale(extent, viewport, FIT_MARGIN, HOME_MAX_SCALE) * HOME_ZOOM,
     [extent, viewport],
   );
   const homeOffset = useMemo<Offset>(
@@ -401,10 +433,16 @@ export function Room({ stations = STATIONS }: RoomProps) {
           transition={worldTransition}
           initial={false}
         >
-          {/* Centre title */}
+          {/* Centre title — a bento tile rendered at TITLE_TILE's rect (world
+              px top-left + size), holding the directional arrow hints. */}
           <div
-            className="room__title"
-            style={{ left: TITLE_POS.x, top: TITLE_POS.y }}
+            className="room__title room__tile"
+            style={{
+              left: TITLE_TILE.x,
+              top: TITLE_TILE.y,
+              width: TITLE_TILE.w,
+              height: TITLE_TILE.h,
+            }}
           >
             <span className="room__title-text">punchline</span>
             {atHome && (
@@ -425,12 +463,23 @@ export function Room({ stations = STATIONS }: RoomProps) {
             )}
           </div>
 
-          {/* Stations */}
+          {/* Stations — each rendered as a bento tile at its world-space rect
+              (top-left `tile.x`/`tile.y`, size `tile.w`×`tile.h`). The rect's
+              x/y is the tile's top-left corner, so no translate(-50%,-50%)
+              centring is applied here; the `.room__world` element establishes
+              the world coordinate space. CSS task 15.4 styles `.room__tile`
+              (rounded rect, soft shadow, illustration filling the tile, name in
+              a corner). */}
           {stations.map((s, i) => (
             <div
               key={s.id}
-              className="room__station"
-              style={{ left: s.pos.x, top: s.pos.y }}
+              className="room__station room__tile"
+              style={{
+                left: s.tile.x,
+                top: s.tile.y,
+                width: s.tile.w,
+                height: s.tile.h,
+              }}
             >
               <StationFrame
                 def={s}

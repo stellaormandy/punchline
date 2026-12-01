@@ -25,7 +25,11 @@ This experience always uses a light theme and ignores the operating system dark-
 - **Saved_Deck**: A Deck persisted in browser localStorage, including its message, cards, creation timestamp, and Deck_Origin.
 - **Deck_Origin**: The recorded source of a Saved_Deck, having the value "created" when the Deck was punched by the user at the Keypunch_Station or the value "received" when the Deck was decoded from a friend's image at the Card_Reader_Station.
 - **Saved_Decks_Store**: The browser localStorage collection that holds all Saved_Decks, including both "created" and "received" Decks, and is the single shared source of Saved_Decks for the Card_Stack_Station and the Tape_Drives_Station.
-- **Home_View**: The default Room view that fits the Room's full bounding box within the viewport at a computed fit-to-viewport scale and is centered on the "punchline" title, so that most of every Station is visible at once.
+- **Fit_Scale**: The scale that fits the Room's full bounding box within the viewport.
+- **Home_View**: The default Room view, centered on the "punchline" title at a Home_Scale equal to approximately 1.5 times the Fit_Scale, so that the title tile and the inner portions of the surrounding tiles are visible while the rest of the Room requires dragging to reach.
+- **Home_Scale**: The scale used by the Home_View, computed as a deterministic function of the Fit_Scale equal to the Fit_Scale multiplied by approximately 1.5.
+- **Bento_Tile**: A rounded-rectangle station tile with a generous corner radius and a soft shadow, rendered on a white or very light surface, that contains exactly one Station illustration and that Station's name.
+- **Bento_Grid**: The tightly packed arrangement of Bento_Tiles of varying sizes, with small even gaps and no empty space between tiles, that forms the visual layout of the Room.
 - **Snap_Target**: The settled view position chosen when a pan drag ends, selected by a pure function of the current pan offset and the Station layout, whose value is either the centering offset of exactly one Station or the Home_View offset, and which always lies within the Room bounds.
 - **Back_To_Room_Control**: A visually hidden control, available to keyboard and screen-reader users, that returns the view to the Home_View.
 - **Mini_Map**: A small on-screen overview and "jump to" menu that lets the user navigate directly to any Station.
@@ -47,7 +51,7 @@ This experience always uses a light theme and ignores the operating system dark-
 2. THE System SHALL lay out the Stations compactly so that the Room's overall bounding box extends no more than 2.5 times the viewport width and no more than 2.5 times the viewport height.
 3. THE System SHALL place the Tape_Drives_Station at the left, the Printer_Station at the top-middle, the Card_Stack_Station at the top-right, the Card_Reader_Station at the right, the Keypunch_Station at the bottom-right, the Sorter_Station at the bottom-middle, and the "punchline" title at the center of the Room.
 4. THE System SHALL render each Station illustration so that it occupies at least one third of the viewport's smaller dimension at the Home_View scale.
-5. WHEN the Room first loads, THE System SHALL display the Home_View by computing a scale that fits the Room's full bounding box within the viewport and centering the view on the "punchline" title.
+5. WHEN the Room first loads, THE System SHALL display the Home_View at the Home_Scale, equal to the Fit_Scale multiplied by approximately 1.5, centered on the "punchline" title, so that the title tile and the inner portions of the adjacent tiles are visible.
 6. WHILE the Room is at the Home_View, THE System SHALL display directional arrow hints pointing toward each Station.
 7. WHEN the user drags on the Room with a mouse, THE System SHALL pan the view to follow the pointer.
 8. WHEN the user drags on the Room with touch, THE System SHALL pan the view to follow the touch point.
@@ -61,6 +65,19 @@ This experience always uses a light theme and ignores the operating system dark-
 16. THE System SHALL constrain the Snap_Target to lie within the Room bounds.
 17. WHEN the user clicks or taps a blank part of the Room that is neither a Station illustration nor a Station control AND the pointer moved less than 5 pixels between pointer-down and pointer-up, THE System SHALL return the view to the Home_View.
 18. WHEN the pointer moves 5 pixels or more between pointer-down and pointer-up on a blank part of the Room, THE System SHALL treat the interaction as a pan drag rather than a click.
+19. THE System SHALL render each Station inside its own Bento_Tile drawn as a rounded rectangle with a generous corner radius and a soft shadow on a white or very light surface over the dot-grid background.
+20. THE System SHALL arrange the Bento_Tiles as a Bento_Grid that packs tightly with small even gaps and no empty space between tiles.
+21. THE System SHALL size the Bento_Tiles unequally so that the Bento_Grid is not a uniform grid of equal tiles.
+22. THE System SHALL render the Tape_Drives_Station Bento_Tile as a tall tile that spans the full left column of the Bento_Grid from top to bottom.
+23. THE System SHALL place the Printer_Station Bento_Tile in the top-middle position of the Bento_Grid.
+24. THE System SHALL place the Card_Stack_Station Bento_Tile in the top-right position of the Bento_Grid.
+25. THE System SHALL place the "punchline" title Bento_Tile in the center position of the Bento_Grid.
+26. THE System SHALL display the directional arrow hints within the center "punchline" title Bento_Tile.
+27. THE System SHALL place the Card_Reader_Station Bento_Tile in the middle-right position of the Bento_Grid.
+28. THE System SHALL place the Sorter_Station Bento_Tile in the bottom-middle position of the Bento_Grid.
+29. THE System SHALL place the Keypunch_Station Bento_Tile in the bottom-right position of the Bento_Grid.
+30. THE System SHALL render each Station illustration so that the illustration fills most of the area of its Bento_Tile.
+31. THE System SHALL display each Station name in a corner of its Bento_Tile rather than at the center of the tile.
 
 ### Requirement 2: Station zoom and controls
 
@@ -83,8 +100,11 @@ This experience always uses a light theme and ignores the operating system dark-
 #### Acceptance Criteria
 
 1. THE System SHALL display a Mini_Map that shows the location of each Station relative to the Room.
-2. WHEN the user selects a Station in the Mini_Map, THE System SHALL move the view to that Station.
-3. WHILE a pan is in progress, THE System SHALL update the Mini_Map to reflect the current view position.
+2. THE System SHALL display within the Mini_Map a viewport rectangle that indicates the currently visible portion of the Room.
+3. WHEN the user selects a Station in the Mini_Map, THE System SHALL move the view to that Station.
+4. WHILE a pan is in progress, THE System SHALL update the Mini_Map to reflect the current view position.
+5. THE System SHALL pin the Mini_Map to the bottom-right corner of the viewport.
+6. THE System SHALL render the Mini_Map at a smaller size and lower visual prominence than the Station Bento_Tiles so that the Mini_Map does not overlap the Card_Stack_Station Bento_Tile.
 
 ### Requirement 4: Keyboard navigation
 
@@ -107,6 +127,7 @@ This experience always uses a light theme and ignores the operating system dark-
 3. THE System SHALL render the Room background as a white surface with a subtle dot-grid pattern.
 4. THE System SHALL render Stations as flat, minimal machine illustrations with rounded shapes and soft shadows.
 5. THE System SHALL render each Station illustration as the visual hero of its area so that each machine dominates its region of the Room rather than appearing as a small icon.
+6. THE System SHALL render each Bento_Tile as a white or very light surface with a generous corner radius and a soft shadow sitting on the dot-grid background.
 
 ### Requirement 6: Keypunch station (compose and punch)
 

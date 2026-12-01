@@ -25,11 +25,17 @@ import {
   type StationDef,
 } from '../lib/stations.js';
 
-/** Rendered size of the mini-map schematic, in CSS px. */
-const MAP_WIDTH = 140;
-const MAP_HEIGHT = 110;
+/**
+ * Rendered size of the mini-map schematic, in CSS px. Deliberately small so
+ * the mini-map reads as a quiet overlay in the bottom-right corner rather than
+ * a competing panel, and never overlaps the top-right Card Stack tile
+ * (Requirements 3.5, 3.6). The world↔mini-map fit math below derives entirely
+ * from these dimensions, so the schematic simply adapts to the smaller box.
+ */
+const MAP_WIDTH = 96;
+const MAP_HEIGHT = 76;
 /** Inner padding (CSS px) so dots and the viewport box never touch the edge. */
-const MAP_PADDING = 12;
+const MAP_PADDING = 10;
 
 export interface MiniMapProps {
   /** The stations to plot. Defaults to the shared layout constant. */

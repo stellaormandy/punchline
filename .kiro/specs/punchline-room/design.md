@@ -22,11 +22,11 @@ It also fixes two display bugs in the DOM card rendering and forces an always-li
 
 | Design section | Requirements |
 |---|---|
-| Room canvas & panning model (compact layout, fit-to-viewport Home_View, scale-aware bounds, magnetic snap, blank-click/Escape to Home) | 1 (incl. 1.2, 1.4, 1.5, 1.9–1.18), 4 |
+| Room canvas & panning model — bento-grid layout (tile rects, tile-derived `layoutExtent`), home-zoomed Home_View (`Fit_Scale × 1.5`), scale-aware bounds, magnetic snap, blank-click/Escape to Home | 1 (incl. 1.2, 1.4, 1.5, 1.9–1.31), 4 |
 | Station zoom & controls (focus zoom, hidden Back_To_Room_Control, Escape to Home) | 2 (incl. 2.2–2.5) |
-| Mini-map | 3 |
+| Mini-map (bottom-right, smaller/subtler, no overlap with Card Stack tile) | 3 (incl. 3.5, 3.6) |
 | Keyboard navigation | 4 |
-| Theme override & visual language | 5, 14.4 |
+| Theme override & visual language (bento tiles: rounded rects, soft shadow, illustration fills tile, name in corner) | 5 (incl. 5.6), 14.4 |
 | Keypunch station | 6, 15.2 |
 | Card reader station (decode) | 7, 15.3, 15.8 |
 | Card stack station | 8, 15.2 |
@@ -53,7 +53,7 @@ graph TD
 
   Room --> Pan[usePan hook - offset/scale/elastic drag/snap-on-release]
   Room --> MiniMap[MiniMap - jump-to menu]
-  Room --> StationLayer[Station layer - positioned by direction]
+  Room --> StationLayer[Station layer - bento tiles from stations.ts rects]
 
   StationLayer --> Keypunch[KeypunchStation -> Compose flow]
   StationLayer --> Reader[CardReaderStation -> decode UI]
@@ -85,40 +85,60 @@ graph TD
   DeckProvider --> deck
 ```
 
-### Station spatial layout
+### Station spatial layout (bento grid)
 
-Stations are placed on the canvas by compass direction from the center title, matching the requirements' fixed placements. Positions are expressed in canvas coordinates (px) in a single layout constant (`src/lib/stations.ts`) so the mini-map, arrow hints, pan clamp, and home-fit scale all derive from one source of truth.
+The six stations and the center title are laid out as a **bento grid**: a tightly packed arrangement of rounded-rectangle tiles of varying sizes, with small even gaps and no empty space between tiles (Requirements 1.19–1.31, 5.6). Every tile's placement is expressed in a single layout constant (`src/lib/stations.ts`) so the mini-map, arrow hints, pan clamp, home-fit scale, and home-zoom all derive from one source of truth.
 
-**Compact ring, large machines.** The layout is deliberately packed: the ring spacing (`SPREAD_X`, `SPREAD_Y`) is small so the Room's overall bounding box (`layoutExtent`) stays compact — no more than ~2.5× the viewport on each axis (Requirement 1.2). Station illustrations, by contrast, render with a **large footprint** (each machine occupies at least a third of the viewport's smaller dimension at the Home_View scale, Requirement 4.x/5.5). The consequence is that station illustrations are large relative to the small layout extent, so neighbouring machines sit close together and most of every station is visible at once in the Home_View. This is the opposite of the earlier "one viewport per station" spacing: the layout extent is now small relative to a viewport rather than several viewports wide.
+**Each station tile carries a world-space rect, not just a center point.** `StationDef` is extended with a `tile: { x, y, w, h }` giving the tile's top-left corner and size in world px, and the station's `pos` (center) is **defined as the tile's center** (`pos.x = tile.x + tile.w / 2`, `pos.y = tile.y + tile.h / 2`). This keeps `stations.ts` the single source of truth while all existing center-based snap/focus math (`snapTarget`, `panTo`, mini-map centering, `nextStationInDir`) keeps working unchanged against `pos`. `layoutExtent` now spans the **tile rects** (the full bento bounding box), not just the centers, so fit/home/bounds use the true tile extents (see below). The title is also a tile (it holds the arrow hints) but is **not a `StationDef`** — it is the home/center tile with its own rect constant; dragging never "opens" the title, it only resolves to Home.
 
-`layoutExtent(stations)` returns the axis-aligned world bounding box spanning every station center and the title; it is the one input the home-fit scale and the pan clamp are derived from. `nextStationInDir` (arrow-key focus movement) is unchanged by the compaction — it depends only on the relative direction between station positions, not on absolute spacing.
+**World coordinates.** The grid is three columns (left / middle / right) by three rows (top / middle / bottom), with the title at the center cell and Tape spanning the full left column top-to-bottom. The origin `(0, 0)` is the title tile's center, so `TITLE_POS` stays `{ x: 0, y: 0 }` and the Home offset (`-TITLE_POS * homeScale`) is `{0, 0}` — trivially in bounds. Tiles are placed with a uniform `GAP` of **40** world px and tile at the plane edges with no overlaps.
+
+Exact tile rects (top-left `x`,`y` and size `w`×`h`, world px):
+
+| Tile | Grid position | Center (`pos`) | Tile rect `{x, y, w, h}` |
+|---|---|---|---|
+| Tape Drives | full left column (tall) | `(-640, 0)` | `{ x: -920, y: -660, w: 560, h: 1320 }` |
+| Printer | top-middle | `(0, -440)` | `{ x: -320, y: -660, w: 640, h: 440 }` |
+| Card Stack | top-right | `(640, -440)` | `{ x: 360, y: -660, w: 560, h: 440 }` |
+| `punchline` title | center | `(0, 0)` | `{ x: -320, y: -180, w: 640, h: 360 }` |
+| Card Reader | middle-right | `(640, 0)` | `{ x: 360, y: -180, w: 560, h: 360 }` |
+| Sorter | bottom-middle | `(0, 440)` | `{ x: -320, y: 220, w: 640, h: 440 }` |
+| Keypunch | bottom-right | `(640, 440)` | `{ x: 360, y: 220, w: 560, h: 440 }` |
+
+The columns span x-ranges `[-920, -360]` (left), `[-320, 320]` (middle), `[360, 920]` (right) — a 40 px gap between each. The middle/right rows span y-ranges `[-660, -220]` (top), `[-180, 180]` (middle), `[220, 660]` (bottom) — again 40 px gaps. Tape fills the whole left column `y ∈ [-660, 660]`. There is no uncovered space inside the bounding box other than the uniform gaps (Requirements 1.20, 1.21).
+
+The **direction assignments stay consistent** with the earlier layout so arrow hints and `nextStationInDir` behave the same: tape = `left`, printer = `up` (top-middle), stack = `top-right`, reader = `right` (middle-right), sorter = `down` (bottom-middle), keypunch = `bottom-right`.
 
 ```mermaid
 graph TD
-  TR[Card Stack<br/>top-right] 
-  U[Printer<br/>up]
-  L[Tape Drives<br/>left] --- C[punchline title<br/>center] --- R[Card Reader<br/>right]
-  D[Sorter<br/>down]
-  BR[Keypunch<br/>bottom-right]
-  C --- U
-  C --- TR
-  C --- D
-  C --- BR
+  subgraph Bento grid
+    TAPE[Tape Drives<br/>full left column] 
+    PR[Printer<br/>top-middle]
+    ST[Card Stack<br/>top-right]
+    TITLE[punchline title<br/>center]
+    RD[Card Reader<br/>middle-right]
+    SO[Sorter<br/>bottom-middle]
+    KP[Keypunch<br/>bottom-right]
+  end
 ```
 
-| Station | Direction | Requirement |
-|---|---|---|
-| `punchline` title | center | 1.2 |
-| Tape Drives | left | 9 |
-| Printer | up | 10 |
-| Card Stack | top-right | 8 |
-| Card Reader | right | 7 |
-| Keypunch | bottom-right | 6 |
-| Sorter | down | 11 |
+| Station / tile | Direction | Grid cell | Requirement |
+|---|---|---|---|
+| `punchline` title | center | center | 1.3, 1.25, 1.26 |
+| Tape Drives | left | full left column (tall) | 1.22, 9 |
+| Printer | up | top-middle | 1.23, 10 |
+| Card Stack | top-right | top-right | 1.24, 8 |
+| Card Reader | right | middle-right | 1.27, 7 |
+| Sorter | down | bottom-middle | 1.28, 11 |
+| Keypunch | bottom-right | bottom-right | 1.29, 6 |
+
+`nextStationInDir` (arrow-key focus movement) is unaffected: it depends only on the relative direction between station `pos` values, and the centers above preserve the same relative arrangement as before.
+
+**`layoutExtent` spans the tile rects.** `layoutExtent(stations)` returns the axis-aligned world bounding box of **every tile rect plus the title tile rect** — `min` of each tile's `x`/`y` and `max` of each tile's `x + w`/`y + h`. For the arrangement above this is `{ minX: -920, maxX: 920, minY: -660, maxY: 660 }` (1840 × 1320 world px). The home-fit scale and the pan clamp both derive from this true tile extent, so fit/home/bounds use the real edges of the outermost tiles rather than just the station centers. At a typical 1024×768 viewport the box is ≈1.8× wide and ≈1.7× tall, within the ≤2.5× budget of Requirement 1.2.
 
 ### Panning model
 
-The Room is a fixed-size viewport containing an inner "world" element that is translated and scaled by a CSS `transform: translate3d(x, y, 0) scale(s)`. Panning changes `x`/`y`; the Home_View and station zoom change `x`/`y`/`s` together. Unlike the earlier model, **scale now varies between views**: the Home_View uses a computed fit-to-viewport scale (`homeScale`, typically `< 1` so the whole compact room fits), and a focused station uses a larger `focusScale`. Because scale varies, every piece of pan math that converts between world and screen space must account for the current scale.
+The Room is a fixed-size viewport containing an inner "world" element that is translated and scaled by a CSS `transform: translate3d(x, y, 0) scale(s)`. Panning changes `x`/`y`; the Home_View and station zoom change `x`/`y`/`s` together. Unlike the earlier model, **scale now varies between views**: the Home_View uses `homeScale = fitScale(...) × HOME_ZOOM` (a partially-zoomed-in view, see below), and a focused station uses a larger `focusScale`. Because scale varies, every piece of pan math that converts between world and screen space must account for the current scale.
 
 **Scale-aware bounds.** Centering a station at world position `p` under scale `s` requires `offset = -p * s` so the station lands at the viewport center. The reachable offset range therefore depends on scale: the pan bounds for a given scale `s` are the negated, scaled layout extent,
 
@@ -131,7 +151,22 @@ boundsAt(extent, s) = {
 
 The Room recomputes the bounds whenever the active scale changes and passes them to the pure clamp/snap helpers, so "cannot pan into empty space beyond the outermost stations" (Requirement 1.13) holds at whatever scale the view is currently at.
 
-**Home_View fit (Requirement 1.5, 5).** A pure helper `fitScale(extent, viewport, margin)` (in `src/lib/pan.ts`) computes the scale at which the room's full bounding box — the `layoutExtent` grown by `margin` (a station half-size, so the outermost machines are not clipped) — fits inside the given `viewport`, capped at a maximum of `1`. The Home_View transform is then `scale = fitScale(...)` with `offset = -TITLE_POS * homeScale` (centered on the title). Because `homeScale ≤ 1 < focusScale`, the view visibly zooms out to the whole room at home and zooms in on a focused station.
+**Home_View fit and home zoom (Requirements 1.5, 5).** A pure helper `fitScale(extent, viewport, margin, maxScale)` (in `src/lib/pan.ts`) computes the `Fit_Scale` — the scale at which the room's full bounding box (the tile-derived `layoutExtent` grown by `margin` so the outermost tiles are not clipped) fits inside the given `viewport`, capped at `maxScale` (default `1`). **`fitScale` itself is unchanged** by this feature: it still fits the extent within the viewport and its own output is always `≤ maxScale`.
+
+The Home_View, however, is no longer the full fit: it is a **partially-zoomed, title-centered view at ~1.5× the fit scale**, so the user drags to explore the rest of the room (Requirement 1.5, and the `Home_View`/`Home_Scale` glossary entries). The Room computes:
+
+```
+HOME_ZOOM  = 1.5                               // home-zoom factor (constant)
+Fit_Scale  = fitScale(extent, viewport, margin, maxScale)   // ≤ maxScale, unchanged
+homeScale  = Fit_Scale × HOME_ZOOM             // the Home_Scale; MAY exceed maxScale
+homeOffset = -TITLE_POS × homeScale            // = {0, 0}, title is the origin
+```
+
+`Home_Scale = Fit_Scale × HOME_ZOOM` is a simple, **deterministic product**. The `≤ maxScale` cap is an invariant of `fitScale`'s *own output*, not of the final home scale: because `HOME_ZOOM` is applied **after** `fitScale`, `homeScale` can intentionally be `> 1` (the whole room no longer fully fits at Home by design — only the title tile and the inner portions of the adjacent tiles are visible). The cap is deliberately not a cap on `homeScale`.
+
+The home offset stays `{0, 0}` (the title is the world origin), so it is trivially inside `boundsAt(extent, homeScale)` on both axes: `boundsAt` returns `minX = -maxX·s ≤ 0 ≤ -minX·s = maxX` for a tile extent that straddles the origin, and likewise for y. `snapTarget`/`clampOffset` therefore keep the home offset in bounds at the home scale with no special-casing. Because `homeScale < focusScale`, a focused station still zooms the view in further than Home.
+
+Where `margin` is referenced below as "a station half-size," it is the `FIT_MARGIN` world-px breathing room added around the tile extent in `fitScale`; it does not change with the home zoom.
 
 Pan behavior is implemented in a `usePan` hook:
 
@@ -157,7 +192,7 @@ Selecting a station (tap, mini-map, Enter on a focused station, or a snap that r
 
 There is no longer a visible "Back to centre"/recenter button; the only on-screen way back to Home from a focused station is the blank-canvas click, with Escape and the hidden control as the keyboard/SR path.
 
-The Room is a small state machine. `Home_View` is the settled zoomed-out state centered on the title; `Panning` is an active drag; `Focused` is a station zoomed in:
+The Room is a small state machine. `Home_View` is the settled, **partially-zoomed title-centered state** (at `homeScale = Fit_Scale × HOME_ZOOM ≈ 1.5× fit`, so the room does not fully fit and the user drags to explore — it is not a full-fit overview); `Panning` is an active drag; `Focused` is a station zoomed in further still:
 
 ```mermaid
 stateDiagram-v2
@@ -174,7 +209,9 @@ The **pointer-move threshold** (~5 px between pointer-down and pointer-up on bla
 
 ### Mini-map
 
-A fixed-position `MiniMap` renders a scaled-down schematic of the room with a dot per station and a rectangle showing the current viewport. It subscribes to the live pan offset and scale so the viewport rectangle tracks during a pan and resizes as the view zooms (Requirement 3.3). Selecting a station dot computes the centering offset for that station at `focusScale` and hands offset-plus-scale to the pan controller's `panTo`, which eases to it (3.2).
+A fixed-position `MiniMap` renders a scaled-down schematic of the room with a dot per station and a rectangle showing the current viewport. It subscribes to the live pan offset and scale so the viewport rectangle tracks during a pan and resizes as the view zooms (Requirement 3.4). Selecting a station dot computes the centering offset for that station at `focusScale` and hands offset-plus-scale to the pan controller's `panTo`, which eases to it (3.3).
+
+**Placement and prominence (Requirements 3.5, 3.6).** The mini-map is pinned to the **bottom-right corner** of the viewport and rendered **smaller and more subtly** than before, so it no longer overlaps the top-right Card Stack tile. Concretely, its schematic dimensions shrink (roughly 96 × 76 CSS px, down from 140 × 110) and its surface is lower-contrast (reduced opacity / lighter border and shadow) so it reads as a quiet overlay rather than a competing panel. Its **function is unchanged**: it still shows the station schematic, the live viewport rectangle, and jump-to-station on select. The world↔mini-map projection, the dots, and the `onJump` contract are all the same; only its pinned corner, size, and visual weight change (these are presentation concerns in `MiniMap.tsx` and `app.css`).
 
 ### Keyboard navigation
 
@@ -195,6 +232,8 @@ src/lib/
   stations.ts     # compact layout constant, layoutExtent, nextStationInDir
   pan.ts          # clampOffset, elastic overflow, bounds math, fitScale, snapTarget
 ```
+
+`stations.ts` keeps all layout as pure data: the `STATIONS` constant now carries a `tile` on each entry (with `pos` derived from it), plus the `TITLE_TILE` rect. No animation or CSS lives here (those are Room/StationFrame/app.css concerns, below).
 
 #### `savedDecks.ts`
 
@@ -330,6 +369,8 @@ export function snapTarget(args: {
 
 `fitScale` and `snapTarget` are pure selection/geometry math (no React, no animation); the easing that moves the live view to a `snapTarget` lives in `usePan`. `StationDef`/`StationId` are imported from `stations.ts`; `boundsAt` is the single place the scale-aware bounds are computed so `Room`, `usePan`, and `snapTarget` agree.
 
+**Home zoom lives in the Room, not in `fitScale`.** `fitScale` keeps its exact current signature and behavior (fit the extent within the viewport, output `≤ maxScale`). The `× HOME_ZOOM` factor is applied in `Room` when it derives `homeScale`, so the pure fit geometry stays unchanged and independently property-tested. The `homeScale` and `focusScale` passed into `snapTarget`/`usePan` are just numbers; `snapTarget` already centers the title at whatever `homeScale` it is given and clamps through `boundsAt(extent, homeScale)`, so it keeps working when `homeScale = fitScale × 1.5` with no change to its contract. Because `homeScale = fitScale × HOME_ZOOM` is a one-line deterministic product rather than its own geometry, a dedicated pure `homeScaleFrom(...)` helper in `pan.ts` is **not** added; the relationship is covered by Property 11 (for `fitScale`) plus a Room-level example test asserting `homeScale === fitScale(...) * HOME_ZOOM`.
+
 ### Shared store: `DeckStoreProvider` / `useDeckStore`
 
 A React context provides the single shared store (Requirements 8.1, 9.1, 12). It owns in-memory state, performs load on mount and save on change, and emits save/load events that drive the tape-reel and sorter animations.
@@ -375,15 +416,38 @@ src/components/stations/
 ```
 
 ```ts
+/** A rounded-rectangle station tile in world px: top-left corner + size. */
+export interface TileRect {
+  x: number; // left edge (world px)
+  y: number; // top edge (world px)
+  w: number; // width (world px)
+  h: number; // height (world px)
+}
+
 /** One station's placement and identity, defined once in a layout constant. */
 export interface StationDef {
   id: 'keypunch' | 'reader' | 'stack' | 'tape' | 'printer' | 'sorter';
   label: string;
-  /** Canvas position of the station's center, in world px. */
+  /**
+   * The station's bento tile in world px (position + size). This is the single
+   * source of truth; `pos` is derived as the tile's center so all existing
+   * center-based snap/focus math keeps working.
+   */
+  tile: TileRect;
+  /** Canvas position of the station's center, in world px (= tile center). */
   pos: { x: number; y: number };
   /** Compass direction from center, used for arrow hints / mini-map. */
   dir: 'left' | 'up' | 'top-right' | 'right' | 'bottom-right' | 'down';
 }
+```
+
+Each `StationDef.pos` is `{ x: tile.x + tile.w / 2, y: tile.y + tile.h / 2 }`. The title tile is a separate `TITLE_TILE: TileRect` constant (not a `StationDef`), and `TITLE_POS` is its center `{0, 0}`. `layoutExtent` is redefined to span the tile rects:
+
+```ts
+/** AABB over every station tile rect AND the title tile rect (world px). */
+export function layoutExtent(
+  stations?: readonly StationDef[],
+): LayoutExtent; // { minX, maxX, minY, maxY } over tile edges, not just centers
 
 export interface StationFrameProps {
   def: StationDef;
@@ -405,7 +469,7 @@ export interface RoomProps {
 
 **Room interaction model.** The Room owns the focused-station state and wires the pan controller to the compact layout:
 
-- It derives `homeScale = fitScale(layoutExtent(stations), viewport, stationHalfSize)` and keeps a fixed `focusScale`, then builds the Home_View transform (`offset = -titlePos * homeScale`, `scale = homeScale`) and passes `{ stations, titlePos, extent, viewport, homeScale, focusScale, homeThreshold, reducedMotion, onSnap }` to `usePan`.
+- It derives `Fit_Scale = fitScale(layoutExtent(stations), viewport, FIT_MARGIN, HOME_MAX_SCALE)` and then `homeScale = Fit_Scale × HOME_ZOOM` (`HOME_ZOOM ≈ 1.5`, so `homeScale` MAY exceed 1 — this is intentional; the room no longer fully fits at Home). It keeps a fixed `focusScale > homeScale`, builds the Home_View transform (`offset = -titlePos * homeScale = {0,0}`, `scale = homeScale`), and passes `{ stations, titlePos, extent, viewport, homeScale, focusScale, homeThreshold, reducedMotion, onSnap }` to `usePan`. `layoutExtent` here spans the tile rects, so fit/bounds use the true outer-tile edges.
 - **Opening a station** (tap / Enter / mini-map / a release that snaps to a station) sets the focused id and drives the view to that station via `snapTarget`/`panTo` at `focusScale` (Requirement 2.1).
 - **Returning to Home** has three routes, all easing to the Home_View transform:
   - *Blank-canvas click/tap* — a pointer down-then-up on a blank part of the canvas (not a station illustration or control) where the pointer moved **less than 5 px** is treated as a click and returns to Home (1.17); a movement of 5 px or more is a drag and is ignored by the click handler (1.18). The Room tracks pointer-down position and the total movement to make this decision, so a drag can never register as a recenter click.
@@ -518,7 +582,7 @@ All comparators are stable (ties keep prior relative order) so sorting is a dete
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system — essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-The new **pure logic** (`savedDecks.ts`, `pan.ts`) is well-suited to property-based testing: `serialize`/`deserialize` is a round-trip, sorting has invariants (permutation + ordering + stability), rebuilding via `buildDeck` is deterministic, the pan clamp has bound invariants, the magnetic `snapTarget` must always land on a station-or-home within bounds, and `fitScale` must always fit the extent within the viewport. The UI stations (panning animation, SVG illustrations, zoom transitions, reveal animations) are tested with example/snapshot tests instead (see Testing Strategy). The existing encode/decode and image round-trip properties are **not re-specified or modified** here; they continue to live in the existing test suite and must keep passing (15.6).
+The new **pure logic** (`savedDecks.ts`, `pan.ts`) is well-suited to property-based testing: `serialize`/`deserialize` is a round-trip, sorting has invariants (permutation + ordering + stability), rebuilding via `buildDeck` is deterministic, the pan clamp has bound invariants, the magnetic `snapTarget` must always land on a station-or-home within bounds (now with `extent` derived from the bento tile rects and a `homeScale` that may be `fitScale × 1.5 > 1`), and `fitScale` must always fit the extent within the viewport. The `homeScale = fitScale × HOME_ZOOM` relationship is a deterministic product covered by Property 11 plus a Room-level example (no separate pure property). The UI stations (panning animation, SVG illustrations, zoom transitions, reveal animations) are tested with example/snapshot tests instead (see Testing Strategy). The existing encode/decode and image round-trip properties are **not re-specified or modified** here; they continue to live in the existing test suite and must keep passing (15.6).
 
 ### Property 1: Saved-decks serialization round-trip preserves origin
 
@@ -576,7 +640,7 @@ The new **pure logic** (`savedDecks.ts`, `pan.ts`) is well-suited to property-ba
 
 ### Property 10: Snap always lands on a station-or-home within bounds
 
-*For any* offset and scale drawn from the configured ranges, any compact station layout, and the Home_View/focus scales, `snapTarget(...)` returns a `ViewTarget` whose `focusedId` is either `null` (the Home_View) or the id of one of the provided stations, and whose `offset` lies within `boundsAt(extent, target.scale)` — never between a station and home and never outside the room bounds. The result is deterministic for identical inputs.
+*For any* offset and scale drawn from the configured ranges, any bento station layout (with `extent` derived from the station **tile rects**), and any `homeScale`/`focusScale` — including a `homeScale = fitScale × HOME_ZOOM` that may exceed 1 — `snapTarget(...)` returns a `ViewTarget` whose `focusedId` is either `null` (the Home_View, centered on the title at `homeScale`) or the id of one of the provided stations (centered at `focusScale`), and whose `offset` lies within `boundsAt(extent, target.scale)` — never between a station and home and never outside the room bounds. The result is deterministic for identical inputs. The station/home centering offsets are tile-center-based (`-pos · scale`) and the bounds are the tile-extent-based `boundsAt`, so the in-bounds guarantee holds regardless of how large `homeScale` is relative to 1.
 
 **Validates: Requirements 1.9, 1.10, 1.12, 1.15, 1.16**
 
@@ -634,7 +698,9 @@ This keeps the override local to the feature and leaves `global.css`'s dark-mode
 ### Surfaces and motion
 
 - Background: white with a subtle **dot-grid** pattern (CSS radial-gradient tile) (5.3).
+- **Bento tiles (Requirements 1.19–1.31, 5.6).** Each station — and the center title — renders inside its own **rounded-rectangle tile**: a generous corner radius, a soft shadow, and a white / very-light surface sitting on the dot-grid background. The tiles are sized and positioned from each `StationDef.tile` rect (and the `TITLE_TILE` rect) in world px: the world element is absolutely positioned per tile (`left: tile.x`, `top: tile.y`, `width: tile.w`, `height: tile.h`), so the bento grid packs tightly with the uniform 40 px gaps and no empty space (1.20) and the tiles are deliberately **unequal** in size (Tape is a tall full-column tile; the others vary, 1.21). Within each tile the **illustration fills most of the tile area** (1.30, 5.5) and the **station name sits in a corner** of the tile, not centered (1.31). These are CSS concerns in `Room.tsx` / `StationFrame.tsx` / `app.css`; no layout math or animation is added to `src/lib` (the rects come from the `stations.ts` data only).
 - Stations: flat, minimal **inline-SVG** illustrations with rounded shapes and soft shadows (5.4). SVGs are React components under `components/illustrations`, keeping them stylable and accessible.
+- **Mini-map (Requirements 3.5, 3.6).** Pinned to the **bottom-right** corner of the viewport, rendered **smaller and more subtly** than the station tiles (reduced dimensions, lower-contrast surface/border/shadow) so it never overlaps the top-right Card Stack tile. Purely CSS/positioning in `MiniMap.tsx` / `app.css`; its schematic/jump behavior is unchanged.
 - Motion: Framer Motion springs for zoom and station entrance; all animation respects `prefers-reduced-motion` (14.6). No animation logic is added to `src/lib`.
 
 ## Accessibility (Requirement 14)
@@ -667,7 +733,7 @@ Located under `tests/` mirroring `src/lib`: `savedDecks.test.ts`, `pan.test.ts`.
 | 7 deleteDeck removes exactly one | `savedDecks.test.ts` (pure reducer form) | arbitrary state + present id |
 | 8 clampOffset within bounds+elastic | `pan.test.ts` | arbitrary offsets, bounds, elastic ≥ 0 |
 | 9 clamp idempotence / projection | `pan.test.ts` | arbitrary offsets and bounds |
-| 10 snapTarget lands on station-or-home within bounds | `pan.test.ts` | arbitrary offsets/scales in range, compact station layouts, home/focus scales |
+| 10 snapTarget lands on station-or-home within bounds | `pan.test.ts` | arbitrary offsets/scales in range, bento station layouts (tile-derived extents), home/focus scales including `homeScale` drawn with values `> 1` (fit × ~1.5) |
 | 11 fitScale fits extent within viewport (≤ maxScale) | `pan.test.ts` | arbitrary non-empty extents, positive viewports, margins ≥ 0 |
 
 Store mutations (`addDeck`/`deleteDeck`) are implemented as **pure reducer functions** in `savedDecks.ts` (e.g. `addRecord`, `removeRecord`) so Properties 5–6 can be tested without React; the `useDeckStore` hook wraps those reducers and adds persistence.
@@ -675,19 +741,21 @@ Store mutations (`addDeck`/`deleteDeck`) are implemented as **pure reducer funct
 ### Unit / example tests
 
 - `savedDecks.ts`: explicit examples for the empty store, a single deck, the 720-char boundary, a legacy record missing `origin` (loads as `'created'`), and each corrupt-input shape (null, `""`, `"not json"`, wrong version, missing required fields).
-- `pan.ts`: specific bound/elastic examples including zero-size bounds and exactly-on-edge offsets; a `fitScale` example where the extent is larger than the viewport (scale `< 1`) and one where it is smaller (scale capped at `1`); a `snapTarget` example at the title region (resolves to home) and one near a station center (resolves to that station), each verified in-bounds.
+- `pan.ts`: specific bound/elastic examples including zero-size bounds and exactly-on-edge offsets; a `fitScale` example where the extent is larger than the viewport (scale `< 1`) and one where it is smaller (scale capped at `1`); a `snapTarget` example at the title region (resolves to home) and one near a station center (resolves to that station), each verified in-bounds, including a case where the passed `homeScale` is `fitScale × 1.5 > 1` to confirm the home offset `{0,0}` stays in bounds.
+- `stations.ts`: an example asserting each `StationDef.pos` equals its `tile` center, that `layoutExtent` equals the tile-edge bounding box `{ -920, 920, -660, 660 }`, that the tiles tile the plane with uniform 40 px gaps and no overlaps, and that Tape's tile spans the full left-column height.
+- `Room` (example): `homeScale === fitScale(extent, viewport, FIT_MARGIN, HOME_MAX_SCALE) * HOME_ZOOM`, confirming the Home_Scale is the deterministic `Fit_Scale × 1.5` product (and may exceed 1).
 
 ### UI tests (example / integration — PBT not applicable)
 
 Panning animation, SVG rendering, zoom transitions, and reveal animations are UI behavior where behavior does not vary meaningfully with generated inputs, so they use example-based tests rather than properties:
 
-- Room renders all six stations and opens at the Home_View: fit-to-viewport scale (`homeScale ≤ 1`) centered on the title so most of every station is visible (1.1, 1.2, 1.5); arrow-key nudge changes offset in the expected direction (4.1).
+- Room renders all six stations as bento tiles and opens at the Home_View: a partially-zoomed, title-centered view at `homeScale = Fit_Scale × HOME_ZOOM (≈1.5×)` so the title tile and the inner portions of adjacent tiles are visible while the rest needs dragging (1.1, 1.2, 1.5, 1.19–1.31); arrow-key nudge changes offset in the expected direction (4.1).
 - Station open sets the focused panel and zooms to `focusScale` (2.1); returning to Home works via a blank-canvas click under the 5 px move threshold (1.17), via Escape (2.4), and via the visually hidden `Back_To_Room_Control` (2.2, 2.3); a blank-canvas pointer gesture that moves ≥ 5 px does not recenter (1.18). Reduced-motion path applies the transform without transition (2.5).
 - `snapTarget` on release settles the view on a station or the Home_View and never between them or out of bounds (1.9, 1.10, 1.15, 1.16), instantly under reduced motion (1.12).
 - CardReaderStation: a mocked `decodeImageFile` success shows the message, then-vs-now panel, and (mocked) feeds the printer; thrown error shows the unreadable banner; a `missing-card`/`unreadable-col` warning shows the right banner (7.9–7.12). The "Save to stack" control appears only in the `done` state (not on error), and activating it calls `store.addReceivedDeck(message)` once (7.13–7.15).
 - CardStackStation send: `navigator.canShare` true → `share` called with a file; false → download path (8.5, 8.6).
 - CardStackStation origin indicator: a stack mixing `'created'` and `'received'` decks renders both, and each deck shows the matching origin badge/label (distinct icon + text, not colour-only) (8.1, 8.8).
-- Mini-map select calls `panTo` with the station's centering offset (3.2).
+- Mini-map select calls `panTo` with the station's centering offset (3.3); the mini-map is pinned bottom-right at a reduced size and does not overlap the Card Stack tile (3.5, 3.6).
 
 ### Manual / non-automated checks
 

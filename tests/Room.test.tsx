@@ -91,13 +91,28 @@ import { fitScale } from '../src/lib/pan.js';
  */
 const FIT_MARGIN = 360;
 const HOME_MAX_SCALE = 1;
+/**
+ * Home-zoom factor Room.tsx applies AFTER fitScale to derive the Home_View
+ * scale (`homeScale = Fit_Scale × HOME_ZOOM`), mirrored here so the home-scale
+ * assertions track the real rendered scale. (Task 15.6 expands this coverage.)
+ */
+const HOME_ZOOM = 1.5;
 
 /** The jsdom default viewport, which the Room reads from `window.inner*`. */
 const VIEWPORT = { width: window.innerWidth, height: window.innerHeight };
 
-/** The Home_View fit scale, computed exactly as Room.tsx computes `homeScale`. */
-function expectedHomeScale(): number {
+/**
+ * The plain fit-to-viewport scale (the layout extent grown by FIT_MARGIN, fit
+ * into the viewport, capped at 1:1) — i.e. `homeScale` BEFORE the ×HOME_ZOOM.
+ * The Home_View loads at `HOME_ZOOM` (~1.5×) this value (Requirement 1.5).
+ */
+function expectedFitScale(): number {
   return fitScale(layoutExtent(STATIONS), VIEWPORT, FIT_MARGIN, HOME_MAX_SCALE);
+}
+
+/** The Home_View scale, computed exactly as Room.tsx computes `homeScale`. */
+function expectedHomeScale(): number {
+  return expectedFitScale() * HOME_ZOOM;
 }
 
 /** Install a `matchMedia` stub reporting the given reduced-motion preference. */
@@ -268,14 +283,14 @@ describe('Room overview (Requirements 1.1, 1.2)', () => {
     const animate = readAnimate(container);
     expect(animate.x).toBe(0);
     expect(animate.y).toBe(0);
-    // Home_View fits the whole compact room into the viewport, so the initial
-    // scale is exactly the fit-to-viewport scale, computed the same way Room
-    // does (layout extent grown by FIT_MARGIN, capped at 1:1) (Requirement 1.5).
-    const fit = expectedHomeScale();
-    expect(animate.scale).toBeCloseTo(fit, 10);
-    // The compact room is larger than the jsdom viewport, so fitting it zooms
-    // out: the scale is a positive value strictly below 1:1, confirming the
-    // whole room is scaled to fit rather than shown at native size.
+    // Home_View loads partially zoomed in: the initial scale is the
+    // fit-to-viewport scale (layout extent grown by FIT_MARGIN, capped at 1:1)
+    // multiplied by HOME_ZOOM (~1.5×), computed the same way Room derives
+    // `homeScale` (Requirement 1.5).
+    const home = expectedHomeScale();
+    expect(animate.scale).toBeCloseTo(home, 10);
+    // The bento room is larger than the jsdom viewport, so even at the ~1.5×
+    // home zoom the scale stays a positive value below 1:1.
     expect(animate.scale).toBeGreaterThan(0);
     expect(animate.scale).toBeLessThan(1);
 
@@ -388,26 +403,107 @@ describe('Reduced motion applies the transform without transition (Requirement 2
   });
 });
 
-describe('Home_View fits the room to the viewport (Requirement 1.5)', () => {
-  it('starts at the title-centered offset and the computed fit scale', () => {
+describe('Bento Home_View: home zoom = fit scale × 1.5, centered on the title (Requirements 1.5, 1.19)', () => {
+  it('starts title-centered at the fit scale × HOME_ZOOM (~1.5× fit)', () => {
     const { container } = render(<Room />);
 
-    // The Home_View centers on the "punchline" title (world origin), so both
-    // offset axes are zero, and the scale is exactly the fit-to-viewport scale
-    // computed the way Room does: the layout extent grown by a station
-    // half-size (FIT_MARGIN) fit into the viewport, capped at 1:1.
+    // The Home_View centers on the "punchline" title tile (its center is the
+    // world origin), so both offset axes are exactly zero.
     const animate = readAnimate(container);
-    const fit = expectedHomeScale();
     expect(animate.x).toBe(0);
     expect(animate.y).toBe(0);
-    expect(animate.scale).toBeCloseTo(fit, 10);
 
-    // The fit scale is a real "fit to screen": positive, no larger than 1:1,
-    // and (because the compact room is bigger than the jsdom viewport) strictly
-    // below 1, i.e. the whole room is zoomed out to fit on screen at once.
+    // The home scale equals `fitScale(layoutExtent(STATIONS), VIEWPORT,
+    // FIT_MARGIN, HOME_MAX_SCALE) * HOME_ZOOM`, mirroring Room's constants
+    // precisely: the bento tile extent grown by FIT_MARGIN and fit into the
+    // viewport (capped at 1:1), then zoomed in by HOME_ZOOM (Requirement 1.5).
+    const fit = expectedFitScale();
+    const home = expectedHomeScale();
+    expect(animate.scale).toBeCloseTo(home, 10);
+
+    // The home scale is explicitly ~1.5× the plain fit scale (the ×HOME_ZOOM
+    // home-zoom factor), i.e. the bento Home_View loads partially zoomed in
+    // rather than showing the whole room at the full-fit scale (Requirement
+    // 1.5, Home_Scale).
+    expect(home / fit).toBeCloseTo(HOME_ZOOM, 10);
+    expect(home / fit).toBeCloseTo(1.5, 10);
+
+    // And so the home scale is strictly greater than the plain fit scale: the
+    // room loads more zoomed in than a full-fit view.
+    expect(animate.scale).toBeGreaterThan(fit);
+    expect(home).toBeGreaterThan(fit);
+  });
+
+  it('keeps the underlying fit scale a real "fit to screen" value', () => {
+    render(<Room />);
+
+    // The plain fit scale (before the ×1.5) is a genuine fit-to-viewport value:
+    // positive, no larger than 1:1, and (because the bento room is bigger than
+    // the jsdom viewport) strictly below 1.
+    const fit = expectedFitScale();
     expect(fit).toBeGreaterThan(0);
     expect(fit).toBeLessThanOrEqual(HOME_MAX_SCALE);
     expect(fit).toBeLessThan(1);
+  });
+});
+
+describe('Stations render as world-rect bento tiles (Requirement 1.19)', () => {
+  /**
+   * Read the world-space tile wrapper (`.room__station.room__tile`) that holds
+   * the station named `label`. The Room renders each station inside this
+   * absolutely-positioned wrapper whose inline `left`/`top`/`width`/`height`
+   * are the station's bento `tile` rect in world px, so the geometry can be
+   * asserted directly from the DOM without a layout engine.
+   */
+  function getStationTile(container: HTMLElement, label: string): HTMLElement {
+    const tiles = Array.from(
+      container.querySelectorAll<HTMLElement>('.room__station.room__tile'),
+    );
+    const match = tiles.find((t) =>
+      (t.textContent ?? '').includes(label),
+    );
+    if (!match) throw new Error(`station tile for "${label}" not found`);
+    return match;
+  }
+
+  it('renders every station inside a world-rect tile wrapper', () => {
+    const { container } = render(<Room />);
+
+    const tiles = container.querySelectorAll('.room__station.room__tile');
+    // One world-rect tile wrapper per station.
+    expect(tiles).toHaveLength(STATIONS.length);
+
+    // Each wrapper carries left/top/width/height matching its station's tile
+    // rect (the single source of truth in stations.ts). jsdom serialises the
+    // bare numbers Room sets as `<n>px`.
+    for (const station of STATIONS) {
+      const tile = getStationTile(container, station.label);
+      expect(tile.style.left).toBe(`${station.tile.x}px`);
+      expect(tile.style.top).toBe(`${station.tile.y}px`);
+      expect(tile.style.width).toBe(`${station.tile.w}px`);
+      expect(tile.style.height).toBe(`${station.tile.h}px`);
+    }
+  });
+
+  it('places a couple of stations at their exact world-rect tiles', () => {
+    const { container } = render(<Room />);
+
+    // Tape sits in the full left column; Card Stack sits top-right. Assert the
+    // concrete world-px geometry so a layout regression (wrong rect, missing
+    // size) is caught, not just that a tile exists.
+    const tape = STATIONS.find((s) => s.id === 'tape')!;
+    const tapeTile = getStationTile(container, tape.label);
+    expect(tapeTile.style.left).toBe(`${tape.tile.x}px`);
+    expect(tapeTile.style.top).toBe(`${tape.tile.y}px`);
+    expect(tapeTile.style.width).toBe(`${tape.tile.w}px`);
+    expect(tapeTile.style.height).toBe(`${tape.tile.h}px`);
+
+    const stack = STATIONS.find((s) => s.id === 'stack')!;
+    const stackTile = getStationTile(container, stack.label);
+    expect(stackTile.style.left).toBe(`${stack.tile.x}px`);
+    expect(stackTile.style.top).toBe(`${stack.tile.y}px`);
+    expect(stackTile.style.width).toBe(`${stack.tile.w}px`);
+    expect(stackTile.style.height).toBe(`${stack.tile.h}px`);
   });
 });
 

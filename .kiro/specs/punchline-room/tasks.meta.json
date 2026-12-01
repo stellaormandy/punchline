@@ -593,6 +593,117 @@
         "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
         "timestamp": 1796102735456
       }
+    ],
+    "15.1 Add bento tile rects to src/lib/stations.ts": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136138849
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136142648
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136273580
+      }
+    ],
+    "15.3 Update Room.tsx for the bento grid and home zoom": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136138898
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136447787
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136595429
+      }
+    ],
+    "15.4 Add bento tile CSS to src/styles/app.css (and StationFrame/illustration CSS as needed)": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136138952
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136600549
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136743913
+      }
+    ],
+    "15.5 Make the Mini_Map smaller, subtler, and bottom-right (MiniMap.tsx + app.css)": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136138983
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136748457
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136894546
+      }
+    ],
+    "15.7 Checkpoint - bento layout, home zoom, and mini-map": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136139015
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136913211
+      }
+    ],
+    "15.2 Write/adjust example tests for the tile-based layout math (stations + pan tests)": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136277378
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136446917
+      }
+    ],
+    "15.6 Update example tests for the bento Home_View (Room.test.tsx)": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136749251
+      },
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136895210
+      }
+    ],
+    "15. Bento grid layout, home zoom, and mini-map placement": [
+      {
+        "executionId": "036341ca-a9a3-4138-b232-8f2ef0703e11",
+        "chatSessionId": "sess_18bd6011-fc70-4dac-9704-24aa01b5603a",
+        "timestamp": 1796136913264
+      }
     ]
   }
 }

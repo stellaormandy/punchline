@@ -209,11 +209,19 @@ const scaleArb: fc.Arbitrary<number> = fc.double({
   noDefaultInfinity: true,
 });
 
-/** A finite world position for arbitrary station sets. */
-const posArb: fc.Arbitrary<{ x: number; y: number }> = fc.record({
-  x: fc.double({ min: -5000, max: 5000, noNaN: true, noDefaultInfinity: true }),
-  y: fc.double({ min: -5000, max: 5000, noNaN: true, noDefaultInfinity: true }),
-});
+/**
+ * A finite tile rect with positive width/height and finite top-left corner.
+ * `layoutExtent` reads each station's `tile` (min of x/y, max of x+w / y+h), so
+ * synthetic stations must carry a real rect; the station's `pos` is derived as
+ * the tile center to match the `stations.ts` invariant.
+ */
+const tileArb: fc.Arbitrary<{ x: number; y: number; w: number; h: number }> =
+  fc.record({
+    x: fc.double({ min: -5000, max: 5000, noNaN: true, noDefaultInfinity: true }),
+    y: fc.double({ min: -5000, max: 5000, noNaN: true, noDefaultInfinity: true }),
+    w: fc.double({ min: 1, max: 2000, noNaN: true, noDefaultInfinity: true }),
+    h: fc.double({ min: 1, max: 2000, noNaN: true, noDefaultInfinity: true }),
+  });
 
 const STATION_IDS: readonly StationId[] = [
   'keypunch',
@@ -234,15 +242,18 @@ const stationsArb: fc.Arbitrary<readonly StationDef[]> = fc.oneof(
   fc
     .uniqueArray(fc.constantFrom(...STATION_IDS), { minLength: 1, maxLength: 6 })
     .chain((ids) =>
-      fc.tuple(...ids.map(() => posArb)).map((positions) =>
-        ids.map(
-          (id, i): StationDef => ({
+      fc.tuple(...ids.map(() => tileArb)).map((tiles) =>
+        ids.map((id, i): StationDef => {
+          const tile = tiles[i]!;
+          return {
             id,
             label: id,
             dir: 'right',
-            pos: positions[i]!,
-          }),
-        ),
+            tile,
+            // pos is the tile center, matching the stations.ts invariant.
+            pos: { x: tile.x + tile.w / 2, y: tile.y + tile.h / 2 },
+          };
+        }),
       ),
     ),
 );

@@ -7,6 +7,14 @@
  * derive from this constant so there is exactly one place that fixes the
  * spatial layout (Requirement 1.1).
  *
+ * The six stations and the center title are laid out as a **bento grid**: a
+ * tightly packed arrangement of rounded-rectangle tiles of varying sizes with
+ * small even gaps and no empty space between tiles (Requirements 1.19–1.31).
+ * Each station carries a world-space tile rect (`tile`), and its `pos` (center)
+ * is derived from that rect so all existing center-based snap/focus math keeps
+ * working unchanged. `layoutExtent` spans the tile rects (the full bento
+ * bounding box), not just the centers.
+ *
  * Pure TypeScript: no React, no DOM. World coordinates are in canvas pixels
  * with the origin (0, 0) at the center title, x increasing right and y
  * increasing down (screen convention).
@@ -30,93 +38,114 @@ export type StationDir =
   | 'bottom-right'
   | 'down';
 
+/**
+ * A rounded-rectangle station tile in world px: top-left corner + size.
+ * `x`/`y` are the tile's top-left corner and `w`/`h` its width/height.
+ */
+export interface TileRect {
+  /** Left edge (world px). */
+  x: number;
+  /** Top edge (world px). */
+  y: number;
+  /** Width (world px). */
+  w: number;
+  /** Height (world px). */
+  h: number;
+}
+
 /** One station's placement and identity, defined once in the layout constant. */
 export interface StationDef {
   /** Stable station identifier. */
   id: StationId;
   /** Human-readable label for the mini-map and accessible names. */
   label: string;
-  /** Canvas position of the station's center, in world px (origin at title). */
+  /**
+   * The station's bento tile in world px (position + size). This is the single
+   * source of truth; `pos` is derived as the tile's center so all existing
+   * center-based snap/focus math keeps working.
+   */
+  tile: TileRect;
+  /** Canvas position of the station's center, in world px (= tile center). */
   pos: { x: number; y: number };
   /** Compass direction from center, used for arrow hints / mini-map. */
   dir: StationDir;
 }
 
-/**
- * World-pixel spacing of the station ring from the center title.
- *
- * These are deliberately small (a *compact* ring). The station positions span
- * [-SPREAD_X, +SPREAD_X] × [-SPREAD_Y, +SPREAD_Y], so `layoutExtent` is a box
- * of 2·SPREAD_X wide by 2·SPREAD_Y tall. With a typical viewport around
- * 1024×768, these values keep the full room bounding box to roughly
- *   width  ≈ 1280 / 1024 ≈ 1.25× viewport
- *   height ≈  960 /  768 ≈ 1.25× viewport
- * — comfortably within the ~2.5× budget of Requirement 1.2 even after the
- * Home_View fit margin grows the box by a station half-size. The machines
- * themselves render large (Room/CSS, Req 5.5), so a tight ring is what keeps
- * most of every station visible at once while still separating neighbours; the
- * Home_View fit scale (`fitScale`) then zooms the whole thing to fit the
- * screen. (Requirements 1.2, 1.3, 1.4.)
- *
- * The direction assignments below are unchanged from the earlier wide layout:
- * only the magnitude shrinks, so `layoutExtent` and `nextStationInDir` (which
- * depend on sign/relative direction, not absolute spacing) keep their behavior.
- */
-const SPREAD_X = 640;
-const SPREAD_Y = 480;
+/** The center of a tile rect, in world px. */
+function tileCenter(tile: TileRect): { x: number; y: number } {
+  return { x: tile.x + tile.w / 2, y: tile.y + tile.h / 2 };
+}
 
 /**
- * The single source of truth for the Room layout. Six stations placed by
- * direction around the centered "punchline" title:
- *   tape = left, printer = up, stack = top-right,
- *   reader = right, keypunch = bottom-right, sorter = down.
+ * The single source of truth for the Room layout. Six stations placed as a
+ * bento grid of rounded-rectangle tiles around the centered "punchline" title
+ * (a uniform GAP of 40 world px separates adjacent tiles, with no overlaps):
+ *   tape = left (full left column), printer = up (top-middle),
+ *   stack = top-right, reader = right (middle-right),
+ *   sorter = down (bottom-middle), keypunch = bottom-right.
+ *
+ * Each station's `pos` is its tile's center, so the direction assignments and
+ * all center-based snap/focus/`nextStationInDir` math are unchanged.
  */
-export const STATIONS: readonly StationDef[] = [
-  {
-    id: 'tape',
-    label: 'Tape Drives',
-    dir: 'left',
-    pos: { x: -SPREAD_X, y: 0 },
-  },
-  {
-    id: 'printer',
-    label: 'Printer',
-    dir: 'up',
-    pos: { x: 0, y: -SPREAD_Y },
-  },
-  {
-    id: 'stack',
-    label: 'Card Stack',
-    dir: 'top-right',
-    pos: { x: SPREAD_X, y: -SPREAD_Y },
-  },
-  {
-    id: 'reader',
-    label: 'Card Reader',
-    dir: 'right',
-    pos: { x: SPREAD_X, y: 0 },
-  },
-  {
-    id: 'keypunch',
-    label: 'Keypunch',
-    dir: 'bottom-right',
-    pos: { x: SPREAD_X, y: SPREAD_Y },
-  },
-  {
-    id: 'sorter',
-    label: 'Sorter',
-    dir: 'down',
-    pos: { x: 0, y: SPREAD_Y },
-  },
-] as const;
+export const STATIONS: readonly StationDef[] = (
+  [
+    {
+      id: 'tape',
+      label: 'Tape Drives',
+      dir: 'left',
+      tile: { x: -920, y: -660, w: 560, h: 1320 },
+    },
+    {
+      id: 'printer',
+      label: 'Printer',
+      dir: 'up',
+      tile: { x: -320, y: -660, w: 640, h: 440 },
+    },
+    {
+      id: 'stack',
+      label: 'Card Stack',
+      dir: 'top-right',
+      tile: { x: 360, y: -660, w: 560, h: 440 },
+    },
+    {
+      id: 'reader',
+      label: 'Card Reader',
+      dir: 'right',
+      tile: { x: 360, y: -180, w: 560, h: 360 },
+    },
+    {
+      id: 'sorter',
+      label: 'Sorter',
+      dir: 'down',
+      tile: { x: -320, y: 220, w: 640, h: 440 },
+    },
+    {
+      id: 'keypunch',
+      label: 'Keypunch',
+      dir: 'bottom-right',
+      tile: { x: 360, y: 220, w: 560, h: 440 },
+    },
+  ] as const
+).map((s) => ({ ...s, pos: tileCenter(s.tile) }));
 
-/** World position of the centered "punchline" title (Requirement 1.2). */
-export const TITLE_POS: { x: number; y: number } = { x: 0, y: 0 };
+/**
+ * The center/home tile in world px. The title holds the arrow hints and
+ * resolves to the Home_View; it is the home tile, **not** a `StationDef`
+ * (dragging never "opens" the title). Its center is the world origin (0, 0).
+ */
+export const TITLE_TILE: TileRect = { x: -320, y: -180, w: 640, h: 360 };
+
+/**
+ * World position of the centered "punchline" title (Requirement 1.2). Equal to
+ * the center of `TITLE_TILE`.
+ */
+export const TITLE_POS: { x: number; y: number } = tileCenter(TITLE_TILE);
 
 /**
  * Axis-aligned bounding box of the station layout in world px, derived from
- * the station positions. The pan clamp uses this so the view cannot move into
- * empty space beyond the outermost stations (Requirement 1.8).
+ * the station *tile rects* (plus the title tile). The pan clamp uses this so
+ * the view cannot move into empty space beyond the outermost tiles
+ * (Requirement 1.8).
  */
 export interface LayoutExtent {
   minX: number;
@@ -125,17 +154,25 @@ export interface LayoutExtent {
   maxY: number;
 }
 
-/** Compute the world-coordinate extent that spans every station and the title. */
+/**
+ * Compute the world-coordinate extent that spans every station tile rect and
+ * the title tile rect: the min of each tile's `x`/`y` and the max of each
+ * tile's `x + w`/`y + h`. For the bento arrangement above this is
+ * `{ minX: -920, maxX: 920, minY: -660, maxY: 660 }` (Requirements 1.20, 1.21).
+ */
 export function layoutExtent(
   stations: readonly StationDef[] = STATIONS,
 ): LayoutExtent {
-  const xs = [TITLE_POS.x, ...stations.map((s) => s.pos.x)];
-  const ys = [TITLE_POS.y, ...stations.map((s) => s.pos.y)];
+  const tiles: readonly TileRect[] = [TITLE_TILE, ...stations.map((s) => s.tile)];
+  const lefts = tiles.map((t) => t.x);
+  const rights = tiles.map((t) => t.x + t.w);
+  const tops = tiles.map((t) => t.y);
+  const bottoms = tiles.map((t) => t.y + t.h);
   return {
-    minX: Math.min(...xs),
-    maxX: Math.max(...xs),
-    minY: Math.min(...ys),
-    maxY: Math.max(...ys),
+    minX: Math.min(...lefts),
+    maxX: Math.max(...rights),
+    minY: Math.min(...tops),
+    maxY: Math.max(...bottoms),
   };
 }
 

@@ -104,15 +104,26 @@ export function StationFrame({
         <button
           ref={overviewRef}
           type="button"
-          className="station-overview"
+          className="station-overview station-tile"
           onClick={onOpen}
           onFocus={onOverviewFocus}
           onKeyDown={onOverviewKeyDown}
           tabIndex={overviewTabIndex}
           aria-label={`Open ${def.label}`}
         >
-          <Illustration />
-          <span className="station-overview__label">{def.label}</span>
+          {/*
+            Bento-tile overview: the machine illustration fills most of the tile
+            and the station name sits in a corner. The class hooks
+            (`station-tile`, `station-tile__art`, `station-tile__name`) let CSS
+            task 15.4 style the rounded-rect tile, soft shadow, tile-filling
+            illustration, and corner-anchored name (Requirements 5.6, 14.4).
+          */}
+          <span className="station-tile__art" aria-hidden="true">
+            <Illustration />
+          </span>
+          <span className="station-overview__label station-tile__name">
+            {def.label}
+          </span>
         </button>
       )}
     </div>

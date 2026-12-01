@@ -613,10 +613,46 @@
   will-change: transform;
 }
 
+/*
+   Bento tile wrappers. The Room sets each wrapper's `left`/`top`/`width`/
+   `height` in world px directly from the `StationDef.tile` rect (and
+   `TITLE_TILE`), where x/y is the tile's TOP-LEFT corner — so no
+   translate(-50%,-50%) centring is applied. The 40 world-px gap between rects
+   provides all spacing, so the tile surface fills the wrapper exactly (no
+   outer margin) and the grid reads as a tight bento with even gaps.
+*/
 .room__title,
 .room__station {
   position: absolute;
-  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+}
+
+/*
+   Tile surface (Requirements 1.19–1.21, 5.6). A large rounded rectangle with a
+   generous corner radius, a soft shadow, and a white/very-light surface on the
+   dot-grid background. The surface fills its world-rect box exactly so the
+   uniform 40 px world gaps between rects stay even and nothing eats or widens
+   them. The title tile paints this surface on the wrapper itself; a station
+   tile paints it on the inner `.station-tile` button so press/hover scale the
+   whole tile (see below), which is why the generic wrapper stays transparent.
+*/
+.room__tile {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* The centre title tile is the surface, centring its wordmark + arrow hints. */
+.room__title.room__tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 40px;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-separator);
+  box-shadow:
+    0 18px 48px rgba(28, 28, 30, 0.1),
+    0 4px 14px rgba(28, 28, 30, 0.06);
 }
 
 .room__title-text {
@@ -664,39 +700,96 @@
 .room__hint--top-right   { left: 140px;  top: -110px; }
 .room__hint--bottom-right{ left: 140px;  top: 110px; }
 
-/* ── Station overview tile ───────────────────────────────────────────── */
-
-.station-overview {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  /* Hero-sized footprint so each machine dominates its region (5.5, 1.4). */
-  width: 480px;
-  max-width: 70vw;
-  background: transparent;
-  border-radius: var(--radius-lg);
-  transition: transform var(--duration-fast) var(--ease-spring);
+/* ── Station overview tile (bento) ───────────────────────────────────── */
+/*
+   The overview tile is a button that fills its world-rect wrapper and IS the
+   bento surface: a large rounded rectangle with a generous corner radius, a
+   soft shadow, and a white/very-light face on the dot-grid background
+   (Requirements 1.19, 5.6). The machine illustration fills most of the tile
+   and the station name sits in the bottom-left corner, not centred (1.30, 1.31,
+   5.5). Press/hover scale and the focus ring carry over from the previous
+   overview states, adapted to the full tile.
+*/
+.station-overview.station-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0;
+  background: var(--color-bg-secondary);
+  border: 1px solid var(--color-separator);
+  border-radius: 40px;
+  box-shadow:
+    0 18px 48px rgba(28, 28, 30, 0.1),
+    0 4px 14px rgba(28, 28, 30, 0.06);
+  overflow: hidden;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    box-shadow var(--duration-fast) var(--ease-out);
 }
 
-.station-overview:hover {
-  transform: scale(1.03);
+.station-overview.station-tile:hover {
+  transform: scale(1.015);
+  box-shadow:
+    0 24px 60px rgba(28, 28, 30, 0.14),
+    0 6px 18px rgba(28, 28, 30, 0.08);
 }
 
-.station-overview:active {
-  transform: scale(0.98);
+.station-overview.station-tile:active {
+  transform: scale(0.985);
 }
 
-.station-overview:focus-visible {
+.station-overview.station-tile:focus-visible {
   outline: 3px solid var(--color-accent);
   outline-offset: 4px;
 }
 
-.station-overview__label {
-  font-size: 1rem;
+/* The illustration fills most of the tile, centred, with a little padding. */
+.station-tile__art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 10% 10% 16%;
+  box-sizing: border-box;
+}
+
+/*
+   Fill the art box with the inline SVG. The SVGs carry a viewBox and the
+   default preserveAspectRatio (xMidYMid meet), so width/height 100% scales the
+   machine to fill most of the tile while keeping its aspect ratio and staying
+   centred, whatever the tile's own aspect ratio (Tape is tall, others wide).
+*/
+.station-tile__art .station-illustration {
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+}
+
+/* Station name anchored in the bottom-left corner: small, legible, high
+   contrast against the light tile surface (Requirement 1.31, 14.4). */
+.station-overview__label.station-tile__name {
+  position: absolute;
+  left: var(--space-4);
+  bottom: var(--space-4);
+  margin: 0;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--color-label);
+  text-align: left;
+}
+
+/* Respect reduced motion: keep the focus ring, drop the press/hover scale. */
+@media (prefers-reduced-motion: reduce) {
+  .station-overview.station-tile {
+    transition: none;
+  }
+  .station-overview.station-tile:hover,
+  .station-overview.station-tile:active {
+    transform: none;
+  }
 }
 
 /* ── Station focused panel ───────────────────────────────────────────── */
@@ -1022,15 +1115,40 @@
 */
 .minimap {
   position: fixed;
-  top: calc(var(--space-4) + env(safe-area-inset-top, 0px));
-  right: var(--space-4);
+  /*
+     Pinned to the BOTTOM-RIGHT corner (Requirement 3.5) with safe-area insets
+     so it clears the home indicator / rounded screen edges. This keeps it out
+     of the top-right, where the Card Stack tile sits, so the two never
+     overlap.
+  */
+  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
   border-radius: var(--radius-md);
+  /*
+     Lower prominence (Requirement 3.6): a subtler surface than before. At rest
+     the whole overlay is partly transparent with a lighter border and softer
+     shadow so it recedes; on hover or when it holds keyboard focus it rises to
+     full opacity so it is clearly usable.
+  */
   background: var(--color-bar-bg);
   backdrop-filter: blur(var(--color-bar-blur, 20px));
   -webkit-backdrop-filter: blur(var(--color-bar-blur, 20px));
-  border: 1px solid var(--color-separator);
-  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(198, 198, 200, 0.6);
+  box-shadow: 0 2px 8px rgba(28, 28, 30, 0.06);
+  opacity: 0.62;
+  transition: opacity var(--duration-base) var(--ease-out);
   z-index: 150;
+}
+
+.minimap:hover,
+.minimap:focus-within {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .minimap {
+    transition: none;
+  }
 }
 
 .minimap__viewport {
@@ -1053,8 +1171,8 @@
 
 .minimap__dot {
   position: absolute;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--color-label-secondary);
   border: 2px solid var(--color-bg-secondary);
@@ -1063,6 +1181,23 @@
   transition:
     transform var(--duration-fast) var(--ease-spring),
     background var(--duration-fast) var(--ease-out);
+}
+
+/*
+   Keep each dot comfortably tappable even though the visible dot is small on
+   the shrunken schematic: a transparent pseudo-element enlarges the hit area
+   to ~24px without affecting the dot's position (the button stays centred on
+   its projected point) or the mini-map's layout (Requirement 3.6, 14.4).
+*/
+.minimap__dot::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
 }
 
 .minimap__dot:hover {
