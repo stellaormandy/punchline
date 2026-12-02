@@ -1406,6 +1406,55 @@
   fill: #1c1c1e;
 }
 
+/* Label boxes are clickable: they open a "more info" box. */
+.room__callout {
+  pointer-events: all;
+  cursor: pointer;
+  outline: none;
+}
+
+.room__callout:hover .room__callout-box,
+.room__callout.is-open .room__callout-box {
+  stroke: #1d49a7;
+}
+
+.room__callout:focus-visible .room__callout-box {
+  stroke: #1d49a7;
+  stroke-width: 2.5;
+}
+
+.room__callout-marker {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  fill: #1d49a7;
+}
+
+/* The "more info" layer: thinner arrow, smaller text. */
+.room__detail {
+  pointer-events: all;
+}
+
+.room__detail-arrow {
+  stroke: #b4b4b4;
+  stroke-width: 1;
+  stroke-linecap: round;
+}
+
+.room__detail-box {
+  fill: #f8f7f2;
+  stroke: #e4cfb4;
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 6px rgba(28, 28, 30, 0.08));
+}
+
+.room__detail-text {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  fill: #3c3c43;
+}
+
 /* ── Card reader station ──────────────────────────────────────────────── */
 .reader-station {
   display: flex;

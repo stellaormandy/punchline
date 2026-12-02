@@ -29,11 +29,16 @@ import {
   HOME_REGION,
   SCENE,
   focusRegionWithCallouts,
+  growRegion,
+  placeCalloutDetail,
+  type CalloutDetailGeometry,
   frameRegion,
   layoutCallouts,
   sceneFor,
   viewBoxString,
   type CalloutGeometry,
+  CALLOUT_MARKER_W,
+  DETAIL_LINE_H,
   type StationLayout,
 } from '../lib/sceneLayout.js';
 import { STATION_CONTENT } from '../content/stations.js';
@@ -131,18 +136,39 @@ export function Room({ scene = SCENE }: RoomProps) {
     return layoutCallouts(focused, focusedContent.callouts);
   }, [focused, focusedContent]);
 
+  // Which callout's "more info" box is open (one at a time). Closed whenever
+  // the focused machine changes.
+  const [openCallout, setOpenCallout] = useState<string | null>(null);
+  useEffect(() => setOpenCallout(null), [focusedId]);
+
+  // The open callout's detail box, placed so it covers no machine and no
+  // other label.
+  const detail = useMemo<CalloutDetailGeometry | null>(() => {
+    if (!openCallout || !focusedContent) return null;
+    const c = callouts.find((x) => x.label === openCallout);
+    const spec = focusedContent.callouts.find((x) => x.label === openCallout);
+    if (!c || !spec) return null;
+    const blockers = [
+      ...scene.map((st) => st.occupied),
+      ...callouts.filter((x) => x.label !== openCallout).map((x) => x.box),
+    ];
+    return placeCalloutDetail(c, spec.text, blockers);
+  }, [openCallout, focusedContent, callouts, scene]);
+
   // Camera: a viewBox with the screen's aspect ratio. In focus mode it frames
-  // the machine AND all its callouts, so no label is cut off.
+  // the machine AND all its callouts (and any open detail box), so nothing is
+  // cut off.
   const viewBox = useMemo(() => {
     if (focusedId === null) return frameRegion(HOME_REGION, size.w, size.h);
-    const region = focusRegionWithCallouts(focusedId, callouts, scene);
+    const base = focusRegionWithCallouts(focusedId, callouts, scene);
+    const region = detail ? growRegion(base, [detail.box]) : base;
     if (isMobile) {
       const sheet = Math.round(size.h * 0.58);
       return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w, h: size.h - sheet });
     }
     const panel = Math.min(Math.max(size.w * 0.38, 360), 560) + 32;
     return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w - panel, h: size.h });
-  }, [focusedId, callouts, scene, size, isMobile]);
+  }, [focusedId, callouts, detail, scene, size, isMobile]);
 
   const openStation = useCallback((id: StationId) => setFocusedId(id), [setFocusedId]);
   const goHome = useCallback(() => setFocusedId(null), [setFocusedId]);
@@ -152,22 +178,25 @@ export function Room({ scene = SCENE }: RoomProps) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && focusedId !== null) {
         e.preventDefault();
-        goHome();
+        if (openCallout) setOpenCallout(null);
+        else goHome();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focusedId, goHome]);
+  }, [focusedId, goHome, openCallout]);
 
   // Any click on the scene that is not on a machine is "blank space".
   const onSceneClick = useCallback(
     (e: React.MouseEvent<SVGSVGElement>) => {
       if (focusedId === null) return;
       const target = e.target;
-      if (target instanceof Element && target.closest('.room__station')) return;
-      goHome();
+      if (target instanceof Element && target.closest('.room__station, .room__callout, .room__detail')) return;
+      // Blank space closes an open detail box first, then goes home.
+      if (openCallout) setOpenCallout(null);
+      else goHome();
     },
-    [focusedId, goHome],
+    [focusedId, goHome, openCallout],
   );
 
   const onStationKey = useCallback(
@@ -280,6 +309,9 @@ export function Room({ scene = SCENE }: RoomProps) {
             explanations={Object.fromEntries(
               focusedContent.callouts.map((c) => [c.label, c.text]),
             )}
+            openLabel={openCallout}
+            onToggle={(label) => setOpenCallout((cur) => (cur === label ? null : label))}
+            detail={detail}
           />
         )}
       </motion.svg>
@@ -345,61 +377,153 @@ function CalloutLayer({
   callouts,
   reducedMotion,
   explanations,
+  openLabel,
+  onToggle,
+  detail,
 }: {
   callouts: CalloutGeometry[];
   reducedMotion: boolean;
   explanations: Record<string, string>;
+  openLabel: string | null;
+  onToggle(label: string): void;
+  detail: CalloutDetailGeometry | null;
 }) {
   return (
     <g className="room__callouts">
+      <defs>
+        <marker
+          id="callout-detail-head"
+          viewBox="0 0 8 8"
+          refX={0}
+          refY={4}
+          markerWidth={8}
+          markerHeight={8}
+          markerUnits="userSpaceOnUse"
+          orient="auto"
+        >
+          <path d="M 0 0 L 8 4 L 0 8 z" fill="#b4b4b4" />
+        </marker>
+      </defs>
       {callouts.map((c, i) => {
-          const textX = c.box.x + c.box.w / 2;
-          const textY = c.box.y + c.box.h / 2;
-          return (
-            <motion.g
-              key={c.label}
-              className="room__callout"
-              role="note"
-              aria-label={`${c.label}: ${explanations[c.label] ?? ''}`}
-              initial={reducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={reducedMotion ? { duration: 0 } : { duration: 0.25, delay: i * 0.06 }}
+        const open = openLabel === c.label;
+        const textX = c.box.x + (c.box.w - CALLOUT_MARKER_W) / 2;
+        const textY = c.box.y + c.box.h / 2;
+        return (
+          <motion.g
+            key={c.label}
+            className={`room__callout${open ? ' is-open' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-expanded={open}
+            aria-label={`${c.label}: ${open ? 'hide' : 'show'} more information`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggle(c.label);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggle(c.label);
+              }
+            }}
+            initial={reducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.25, delay: i * 0.06 }}
+          >
+            <title>{`${c.label}: ${explanations[c.label] ?? ''}`}</title>
+            {/* Leader line: anchor (on the machine) → elbow (at the box). */}
+            <line
+              className="room__callout-leader"
+              x1={c.anchor.x}
+              y1={c.anchor.y}
+              x2={c.elbow.x}
+              y2={c.elbow.y}
+            />
+            {/* A small dot right on the machine part. */}
+            <circle className="room__callout-dot" cx={c.anchor.x} cy={c.anchor.y} r={3} />
+            {/* The label box (clickable). */}
+            <rect
+              className="room__callout-box"
+              data-testid="callout-box"
+              data-callout={c.label}
+              x={c.box.x}
+              y={c.box.y}
+              width={c.box.w}
+              height={c.box.h}
+              rx={8}
+            />
+            <text
+              className="room__callout-text"
+              x={textX}
+              y={textY}
+              textAnchor="middle"
+              dominantBaseline="central"
+              aria-hidden="true"
             >
-              <title>{`${c.label}: ${explanations[c.label] ?? ''}`}</title>
-              {/* Leader line: anchor (on the machine) → elbow (at the box). */}
-              <line
-                className="room__callout-leader"
-                x1={c.anchor.x}
-                y1={c.anchor.y}
-                x2={c.elbow.x}
-                y2={c.elbow.y}
-              />
-              {/* A small dot right on the machine part. */}
-              <circle className="room__callout-dot" cx={c.anchor.x} cy={c.anchor.y} r={3} />
-              {/* The label box. */}
-              <rect
-                className="room__callout-box"
-                data-testid="callout-box"
-                data-callout={c.label}
-                x={c.box.x}
-                y={c.box.y}
-                width={c.box.w}
-                height={c.box.h}
-                rx={8}
-              />
-              <text
-                className="room__callout-text"
-                x={textX}
-                y={textY}
-                textAnchor="middle"
-                dominantBaseline="central"
-                aria-hidden="true"
-              >
-                {c.label}
-              </text>
-            </motion.g>
-          );
-        })}
+              {c.label}
+            </text>
+            <text
+              className="room__callout-marker"
+              x={c.box.x + c.box.w - 14}
+              y={textY}
+              textAnchor="middle"
+              dominantBaseline="central"
+              aria-hidden="true"
+            >
+              {open ? '\u2212' : '+'}
+            </text>
+          </motion.g>
+        );
+      })}
+
+      {detail && (
+        <motion.g
+          key={`detail-${detail.label}`}
+          className="room__detail"
+          data-testid="callout-detail"
+          data-callout={detail.label}
+          role="note"
+          aria-label={`${detail.label}: ${detail.lines.join(' ')}`}
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.2 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Thin arrow from the label to the detail box. */}
+          <line
+            className="room__detail-arrow"
+            x1={detail.from.x}
+            y1={detail.from.y}
+            x2={shortenTo(detail.from, detail.to, 8).x}
+            y2={shortenTo(detail.from, detail.to, 8).y}
+            markerEnd="url(#callout-detail-head)"
+          />
+          <rect
+            className="room__detail-box"
+            x={detail.box.x}
+            y={detail.box.y}
+            width={detail.box.w}
+            height={detail.box.h}
+            rx={10}
+          />
+          <text className="room__detail-text" x={detail.box.x + 12} y={detail.box.y + 12} aria-hidden="true">
+            {detail.lines.map((line, i) => (
+              <tspan key={i} x={detail.box.x + 12} dy={i === 0 ? 14 : DETAIL_LINE_H}>
+                {line}
+              </tspan>
+            ))}
+          </text>
+        </motion.g>
+      )}
     </g>
   );
+}
+
+/** The point `by` units before `to` on the line from `from` to `to`. */
+function shortenTo(from: { x: number; y: number }, to: { x: number; y: number }, by: number) {
+  const len = Math.hypot(to.x - from.x, to.y - from.y);
+  if (len <= by) return from;
+  const t = (len - by) / len;
+  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 }

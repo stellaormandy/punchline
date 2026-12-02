@@ -221,3 +221,22 @@ describe('callout placement', () => {
     }
   });
 });
+
+describe('callout details', () => {
+  it('never covers any machine or another label box', async () => {
+    const { layoutCallouts, placeCalloutDetail } = await import('../src/lib/sceneLayout.js');
+    const { STATION_CONTENT } = await import('../src/content/stations.js');
+    for (const st of SCENE) {
+      const specs = STATION_CONTENT[st.id].callouts;
+      const callouts = layoutCallouts(st, specs);
+      for (const c of callouts) {
+        const spec = specs.find((x) => x.label === c.label)!;
+        const others = callouts.filter((x) => x !== c).map((x) => x.box);
+        const d = placeCalloutDetail(c, spec.text, [...SCENE.map((x) => x.occupied), ...others]);
+        for (const m of SCENE) expect(overlaps(d.box, m.occupied), `${st.id}/${c.label} covers ${m.id}`).toBe(false);
+        for (const o of others) expect(overlaps(d.box, o), `${st.id}/${c.label} covers a label`).toBe(false);
+        expect(d.lines.length).toBeGreaterThan(0);
+      }
+    }
+  });
+});
