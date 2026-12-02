@@ -31,9 +31,16 @@ const MARKER = 'flow-arrowhead';
 
 export interface FlowArrowsProps {
   scene?: readonly StationLayout[];
+  /** Arrows data is moving along right now ("follow your deck"), keyed
+   *  "from->to"; the value is true when data moves against the arrow's
+   *  drawn direction (to → from). */
+  active?: ReadonlyMap<string, boolean>;
 }
 
-export function FlowArrows({ scene = SCENE }: FlowArrowsProps) {
+const ACTIVE_BLUE = '#1d49a7';
+const ACTIVE_MARKER = 'flow-arrowhead-active';
+
+export function FlowArrows({ scene = SCENE, active }: FlowArrowsProps) {
   const arrows = useMemo(() => arrowGeometry(scene), [scene]);
 
   return (
@@ -56,24 +63,57 @@ export function FlowArrows({ scene = SCENE }: FlowArrowsProps) {
         >
           <path d={`M 0 0 L ${HEAD_LEN} ${HEAD_HALF} L 0 ${HEAD_HALF * 2} z`} fill={ARROW_GREY} />
         </marker>
+        <marker
+          id={ACTIVE_MARKER}
+          viewBox={`0 0 ${HEAD_LEN} ${HEAD_HALF * 2}`}
+          refX={0}
+          refY={HEAD_HALF}
+          markerWidth={HEAD_LEN}
+          markerHeight={HEAD_HALF * 2}
+          markerUnits="userSpaceOnUse"
+          orient="auto-start-reverse"
+        >
+          <path d={`M 0 0 L ${HEAD_LEN} ${HEAD_HALF} L 0 ${HEAD_HALF * 2} z`} fill={ACTIVE_BLUE} />
+        </marker>
       </defs>
 
-      {arrows.map((a) => (
-        <path
-          key={a.key}
-          className="room__flow-line"
-          data-arrow={a.key}
-          d={roundedPath(trimEnds(a.points, a.bidirectional ? HEAD_LEN : 0, HEAD_LEN))}
-          fill="none"
-          stroke={ARROW_GREY}
-          strokeWidth={STROKE_WIDTH}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray={a.dotted ? DOTTED_DASH : undefined}
-          markerEnd={`url(#${MARKER})`}
-          markerStart={a.bidirectional ? `url(#${MARKER})` : undefined}
-        />
-      ))}
+      {arrows.map((a) => {
+        const on = active?.has(a.key) ?? false;
+        const reverse = active?.get(a.key) ?? false;
+        const d = roundedPath(trimEnds(a.points, a.bidirectional ? HEAD_LEN : 0, HEAD_LEN));
+        const marker = `url(#${on ? ACTIVE_MARKER : MARKER})`;
+        return (
+          <g key={a.key}>
+            <path
+              className={`room__flow-line${on ? ' is-active' : ''}`}
+              data-arrow={a.key}
+              data-active={on ? 'true' : undefined}
+              d={d}
+              fill="none"
+              stroke={on ? ACTIVE_BLUE : ARROW_GREY}
+              strokeWidth={STROKE_WIDTH}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeDasharray={a.dotted ? DOTTED_DASH : undefined}
+              markerEnd={marker}
+              markerStart={a.bidirectional ? marker : undefined}
+            />
+            {/* "Follow your deck": light dashes travel along the arrow while data moves. */}
+            {on && (
+              <path
+                className={`room__flow-pulse${reverse ? ' is-reverse' : ''}`}
+                d={d}
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth={STROKE_WIDTH - 1}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeDasharray="6 22"
+              />
+            )}
+          </g>
+        );
+      })}
     </g>
   );
 }

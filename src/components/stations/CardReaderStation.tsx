@@ -18,11 +18,16 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, FileUp, Inbox, Loader2, Upload } from 'lucide-react';
+import { AlertTriangle, FileUp, Gift, Inbox, Loader2, Upload } from 'lucide-react';
 import { decodeImageFile } from '../../lib/decodeImage.js';
 import { renderDeckToBlob } from '../../lib/render.js';
 import { thenVsNow } from '../../lib/thenVsNowContent.js';
-import type { DecodeWarning } from '../../lib/deck.js';
+import { buildDeck, type DecodeWarning } from '../../lib/deck.js';
+
+/** A ready-made deck to try the reader with (as if a friend had sent it). */
+export const SAMPLE_MESSAGE =
+  'HELLO! THIS SAMPLE DECK CAME WITH PUNCHLINE SO YOU CAN TRY THE CARD READER. NOW PUNCH ONE FOR A FRIEND!';
+export const SAMPLE_FROM = 'PUNCHLINE';
 import { useDeckStore } from '../DeckStoreProvider.js';
 import { useRoomState } from '../RoomStateProvider.js';
 import { usePrefersReducedMotion } from '../usePrefersReducedMotion.js';
@@ -128,6 +133,12 @@ export function CardReaderStation() {
     await decodeBlob(blob, deck.id);
   }, [store.decks, store.selectedId, decodeBlob]);
 
+  /** Read the built-in sample deck, exactly as if its image had been uploaded. */
+  const trySample = useCallback(async () => {
+    const blob = await renderDeckToBlob(buildDeck(SAMPLE_MESSAGE, undefined, SAMPLE_FROM));
+    await decodeBlob(blob);
+  }, [decodeBlob]);
+
   const onDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
@@ -197,6 +208,17 @@ export function CardReaderStation() {
         >
           <Inbox size={18} aria-hidden="true" />
           {topDeck ? `Insert deck from Card stack: ${topDeck.message.length > 18 ? `${topDeck.message.slice(0, 17)}…` : topDeck.message}` : 'Card stack is empty'}
+        </button>
+
+        <button
+          type="button"
+          className="link-btn reader-station__sample"
+          data-testid="try-sample"
+          onClick={() => void trySample()}
+          disabled={isReading}
+        >
+          <Gift size={16} aria-hidden="true" />
+          No deck yet? Try a sample deck
         </button>
       </div>
 

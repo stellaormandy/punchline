@@ -2410,3 +2410,35 @@
   z-index: 2;
   box-shadow: 0 0 0 12px #ffffff;
 }
+
+/* "Follow your deck": dashes travel along an arrow while data moves on it. */
+.room__flow-line {
+  transition: stroke 0.3s ease;
+}
+
+.room__flow-pulse {
+  pointer-events: none;
+  animation: flow-march 0.7s linear infinite;
+}
+
+.room__flow-pulse.is-reverse {
+  animation-direction: reverse;
+}
+
+@keyframes flow-march {
+  from { stroke-dashoffset: 28; }
+  to { stroke-dashoffset: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room__flow-pulse { animation: none; }
+}
+
+.reader-station__sample {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}

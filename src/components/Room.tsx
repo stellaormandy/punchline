@@ -61,6 +61,64 @@ import { useRoomState } from './RoomStateProvider.js';
 import '../styles/room-anim.css';
 
 /** Framer Motion spring for camera moves (when motion is allowed). */
+/**
+ * "Follow your deck": which arrows light up while a machine works, and
+ * whether the data moves against the arrow's drawn direction.
+ */
+const TRAILS: Record<string, [string, boolean][]> = {
+  'keypunch:punch': [['keypunch->stack', false]],
+  'reader:read': [
+    ['stack->reader', false],
+    ['cpu->reader', true],
+  ],
+  'printer:print': [['cpu->printer', false]],
+  'cardOutput:punch': [
+    ['cpu->cardOutput', false],
+    ['cardOutput->stack', false],
+  ],
+  'tape:wind': [['tape->cpu', true]],
+  'tapeStorage:store': [['tape->tapeStorage', false]],
+  'tapeStorage:load': [['tape->tapeStorage', true]],
+  'sorter:sort': [['stack->sorter', false]],
+};
+
+/**
+ * Where to put a tour hint for a machine: above it (or above the CPU's title),
+ * else below it, choosing the first spot that doesn't touch an arrow or
+ * another machine. Returns the text baseline y.
+ */
+function tourHintY(st: StationLayout, hint: string, scene: readonly StationLayout[], preferBelow: boolean): number {
+  const w = hint.length * 12.5 + 16;
+  const cx = st.content.x + st.content.w / 2;
+  const above = st.wordmarkPos ? st.wordmarkPos.y - 62 : st.content.y - 14;
+  const below = st.labelPos.y;
+  const candidates = preferBelow ? [below, above, below + 30, above - 30] : [above, below, above - 30, below + 30];
+  const blockers = [
+    ...arrowRects(scene),
+    ...scene.filter((x) => x.id !== st.id).map((x) => x.occupied),
+  ];
+  const hit = (y: number) => {
+    const r = { x: cx - w / 2, y: y - 20, w, h: 26 };
+    return blockers.some(
+      (b) => r.x < b.x + b.w && r.x + r.w > b.x && r.y < b.y + b.h && r.y + r.h > b.y,
+    );
+  };
+  return candidates.find((y) => !hit(y)) ?? candidates[0]!;
+}
+
+/** Order of machines along the data path (arrow keys move along it). */
+export const FLOW_ORDER: readonly StationId[] = [
+  'keypunch',
+  'stack',
+  'sorter',
+  'reader',
+  'cpu',
+  'printer',
+  'cardOutput',
+  'tape',
+  'tapeStorage',
+];
+
 /** Guided first run: where to go next, and what finishes each stop. */
 export const TOUR_KEY = 'punchline.tour.v1';
 export const TOUR: readonly {
@@ -73,7 +131,7 @@ export const TOUR: readonly {
 }[] = [
   { id: 'keypunch', hint: 'Start here', when: 'punch', todo: 'Type a message (or tap Surprise me), then press Punch it.' },
   { id: 'stack', hint: 'Next: your deck', when: 'focus', below: true },
-  { id: 'reader', hint: 'Next: read it', when: 'read', todo: 'Insert your deck from the Card stack to read it.' },
+  { id: 'reader', hint: 'Next: read it', when: 'read', todo: 'Insert your deck from the Card stack (or try the sample deck) to read it.' },
   { id: 'cpu', hint: 'Next: see memory', when: 'focus' },
   { id: 'printer', hint: 'Next: print it', when: 'print', todo: 'Press Print to print your message.' },
 ];
@@ -278,11 +336,24 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
         e.preventDefault();
         if (openCallout) setOpenCallout(null);
         else goHome();
+        return;
       }
+      // ← / → move along the data path (not while typing).
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      e.preventDefault();
+      const i = focusedId ? FLOW_ORDER.indexOf(focusedId) : -1;
+      const n = FLOW_ORDER.length;
+      const next =
+        e.key === 'ArrowRight' ? FLOW_ORDER[(i + 1 + n) % n]! : FLOW_ORDER[i <= 0 ? n - 1 : i - 1]!;
+      setOpenCallout(null);
+      setFocusedId(next);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [focusedId, goHome, openCallout]);
+  }, [focusedId, goHome, openCallout, setFocusedId]);
 
   // Any click on the scene that is not on a machine is "blank space".
   const onSceneClick = useCallback(
@@ -340,6 +411,14 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
     }
   }, []);
 
+  const activeArrows = useMemo(() => {
+    const m = new Map<string, boolean>();
+    for (const [station, kind] of Object.entries(activity)) {
+      for (const [key, rev] of TRAILS[`${station}:${kind}`] ?? []) m.set(key, rev);
+    }
+    return m;
+  }, [activity]);
+
   const transition = reducedMotion ? { duration: 0 } : CAMERA_SPRING;
 
   return (
@@ -362,7 +441,7 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
         onClick={onSceneClick}
       >
         {/* Arrows first, so they sit behind the machines. */}
-        <FlowArrows scene={scene} />
+        <FlowArrows scene={scene} active={activeArrows} />
 
         {scene.map((s) => {
           const Illustration = STATION_ILLUSTRATIONS[s.id];
@@ -424,11 +503,7 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
           const st = scene.find((x) => x.id === tourStop.id);
           if (!st) return null;
           const o = st.occupied;
-          const topY = tourStop.below
-            ? st.labelPos.y
-            : st.wordmarkPos
-              ? st.wordmarkPos.y - 62
-              : st.content.y - 14;
+          const topY = tourHintY(st, tourStop.hint, scene, !!tourStop.below);
           return (
             <g className="room__tour" data-testid="tour-hint" data-step={tourStop.id}>
               <rect

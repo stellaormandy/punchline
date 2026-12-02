@@ -21,21 +21,14 @@ import { SharedDeckLanding } from './components/SharedDeckLanding.js';
 export function App() {
   // The opening tape animation plays over the room once per page load.
   const [showIntro, setShowIntro] = useState(true);
-  // The title's letters pop in as the intro fades into the room.
-  const [titleReady, setTitleReady] = useState(false);
+
   return (
     <DeckStoreProvider>
       <RoomStateProvider>
-        <Room titleReady={titleReady} />
+        <Room />
       </RoomStateProvider>
       {showIntro && (
-        <IntroSplash
-          onFadeStart={() => setTitleReady(true)}
-          onDone={() => {
-            setTitleReady(true);
-            setShowIntro(false);
-          }}
-        />
+        <IntroSplash onDone={() => setShowIntro(false)} />
       )}
       <SharedDeckLanding />
     </DeckStoreProvider>

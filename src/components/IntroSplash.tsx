@@ -19,12 +19,15 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { HOME_REGION, SCENE, frameRegion, viewBoxString } from '../lib/sceneLayout.js';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion.js';
+import { playPunchClick } from '../lib/sound.js';
 import './IntroSplash.css';
 
 /** Timeline (seconds). */
 const REEL_IN = 0.25;
 const ROLL = 1.2;
-const HOLD = 0.35;
+/** Each title letter punches in this far apart, once the tape stops. */
+const LETTER_GAP = 0.07;
+const HOLD = 9 * LETTER_GAP + 0.55;
 const FADE = 0.45;
 
 const TAPE_LINE = '#1B1A18';
@@ -83,16 +86,30 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
     w: 280,
     h: 56,
   }));
+  const [letters, setLetters] = useState<number[] | null>(null);
   useLayoutEffect(() => {
     const el = textRef.current;
     if (!el || typeof el.getBBox !== 'function') return;
     try {
       const b = el.getBBox();
       if (b.width > 0) setBox({ x: b.x, y: b.y, w: b.width, h: b.height });
+      if (typeof el.getStartPositionOfChar === 'function') {
+        setLetters(Array.from('punchline', (_, i) => el.getStartPositionOfChar(i).x));
+      }
     } catch {
       /* keep the estimate */
     }
   }, []);
+
+  // A punch click for each letter as it appears.
+  useEffect(() => {
+    if (reducedMotion) return;
+    const start = (REEL_IN + ROLL) * 1000;
+    const timers = Array.from('punchline', (_, i) =>
+      window.setTimeout(playPunchClick, start + i * LETTER_GAP * 1000 + 60),
+    );
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [reducedMotion]);
 
   // Skip under reduced motion.
   useEffect(() => {
@@ -187,19 +204,32 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
             animate={{ opacity: phase === 'fade' ? 0 : 1 }}
             transition={{ duration: FADE * 0.6 }}
           />
-          {/* Measured only (invisible): the title pops in, letter by letter,
-              in the room as this intro fades. */}
+          {/* Measured only (invisible); the letters below punch in one by one
+              once the tape stops. */}
           <text
             ref={textRef}
             className="room__wordmark"
             x={word.x}
             y={word.y}
             textAnchor="middle"
-            opacity={0}
+            opacity={letters ? 0 : 1}
           >
             punchline
           </text>
         </g>
+
+        {/* Title letters, punched in left to right after the tape stops. */}
+        {letters?.map((lx, i) => (
+          <text
+            key={i}
+            className="room__wordmark room__wordmark-letter is-pop"
+            x={lx}
+            y={word.y}
+            style={{ animationDelay: `${Math.round((REEL_IN + ROLL + i * LETTER_GAP) * 1000)}ms` }}
+          >
+            {'punchline'[i]}
+          </text>
+        ))}
 
         {/* The reel: rolls from the left end to the right end, spinning. */}
         <motion.g
