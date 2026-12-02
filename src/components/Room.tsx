@@ -26,10 +26,12 @@ import { motion } from 'framer-motion';
 import { RestartButton } from './RestartButton.js';
 import { playPunchClick } from '../lib/sound.js';
 import { ArrowLeft, ExternalLink, Landmark, Lightbulb } from 'lucide-react';
-import type { StationId } from '../lib/stations.js';
+import { FLOW_ARROWS, FLOW_ARROWS_MOBILE, type FlowArrow, type StationId } from '../lib/stations.js';
 import {
-  HOME_REGION,
   SCENE,
+  SCENE_MOBILE,
+  homeRegion,
+  calloutAvoid,
   focusRegionWithCallouts,
   placeCalloutDetail,
   arrowRects,
@@ -87,14 +89,20 @@ const TRAILS: Record<string, [string, boolean][]> = {
  * else below it, choosing the first spot that doesn't touch an arrow or
  * another machine. Returns the text baseline y.
  */
-function tourHintY(st: StationLayout, hint: string, scene: readonly StationLayout[], preferBelow: boolean): number {
+function tourHintY(
+  st: StationLayout,
+  hint: string,
+  scene: readonly StationLayout[],
+  arrows: readonly FlowArrow[],
+  preferBelow: boolean,
+): number {
   const w = hint.length * 12.5 + 16;
   const cx = st.content.x + st.content.w / 2;
   const above = st.wordmarkPos ? st.wordmarkPos.y - 62 : st.content.y - 14;
   const below = st.labelPos.y;
   const candidates = preferBelow ? [below, above, below + 30, above - 30] : [above, below, above - 30, below + 30];
   const blockers = [
-    ...arrowRects(scene),
+    ...arrowRects(scene, undefined, arrows),
     ...scene.filter((x) => x.id !== st.id).map((x) => x.occupied),
   ];
   const hit = (y: number) => {
@@ -257,7 +265,7 @@ function Wordmark({ x, y, ready }: { x: number; y: number; ready: boolean }) {
   );
 }
 
-export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
+export function Room({ scene, titleReady = true }: RoomProps) {
   const reducedMotion = usePrefersReducedMotion();
   // Focus lives in shared room state so stations can send the user to
   // another machine (e.g. "Feed to card reader").
@@ -267,15 +275,24 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
   const { ref: roomRef, size } = useElementSize<HTMLDivElement>();
   const isMobile = size.w < MOBILE_BREAKPOINT;
 
-  const focused = focusedId ? sceneFor(focusedId, scene) : null;
+  // The active room arrangement: an injected scene (tests) always wins; else
+  // the phone layout below the breakpoint, the desktop layout above it.
+  const activeScene = scene ?? (isMobile ? SCENE_MOBILE : SCENE);
+  const activeArrowGraph = isMobile ? FLOW_ARROWS_MOBILE : FLOW_ARROWS;
+
+  const focused = focusedId ? sceneFor(focusedId, activeScene) : null;
   const focusedContent = focusedId ? STATION_CONTENT[focusedId] : null;
 
   // Callouts for the focused station, resolved to world geometry. Placed so no
   // label box overlaps the machine, its name, or another label box.
   const callouts = useMemo<CalloutGeometry[]>(() => {
     if (!focused || !focusedContent) return [];
-    return layoutCallouts(focused, focusedContent.callouts);
-  }, [focused, focusedContent]);
+    return layoutCallouts(
+      focused,
+      focusedContent.callouts,
+      calloutAvoid(focused, activeScene, activeArrowGraph),
+    );
+  }, [focused, focusedContent, activeScene, activeArrowGraph]);
 
   // Which callout's "more info" box is open (one at a time). Closed whenever
   // the focused machine changes.
@@ -286,15 +303,15 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
   // the machine AND all its callouts (and any open detail box), so nothing is
   // cut off.
   const viewBox = useMemo(() => {
-    if (focusedId === null) return frameRegion(HOME_REGION, size.w, size.h);
-    const region = focusRegionWithCallouts(focusedId, callouts, scene);
+    if (focusedId === null) return frameRegion(homeRegion(activeScene, activeArrowGraph), size.w, size.h);
+    const region = focusRegionWithCallouts(focusedId, callouts, activeScene);
     if (isMobile) {
       const sheet = Math.round(size.h * 0.58);
       return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w, h: size.h - sheet });
     }
     const panel = Math.min(Math.max(size.w * 0.38, 360), 560) + 32;
     return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w - panel, h: size.h });
-  }, [focusedId, callouts, scene, size, isMobile]);
+  }, [focusedId, callouts, activeScene, activeArrowGraph, size, isMobile]);
 
   // The part of the scene the user can actually see (left of the info panel on
   // desktop, above the bottom sheet on mobile), in world coordinates.
@@ -316,15 +333,15 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
     const c = callouts.find((x) => x.label === openCallout);
     const spec = focusedContent.callouts.find((x) => x.label === openCallout);
     if (!c || !spec) return null;
-    const machines = [...scene.map((st) => st.occupied), ...scene.map(nameRect)];
+    const machines = [...activeScene.map((st) => st.occupied), ...activeScene.map(nameRect)];
     const soft = [
       ...callouts.filter((x) => x.label !== openCallout).map((x) => x.box),
-      ...arrowRects(scene),
+      ...arrowRects(activeScene, undefined, activeArrowGraph),
     ];
     const pad = 12;
     const area = { x: visible.x + pad, y: visible.y + pad, w: visible.w - pad * 2, h: visible.h - pad * 2 };
     return placeCalloutDetail(c, spec.text, machines, area, soft);
-  }, [openCallout, focusedContent, callouts, scene, visible]);
+  }, [openCallout, focusedContent, callouts, activeScene, activeArrowGraph, visible]);
 
   const openStation = useCallback((id: StationId) => setFocusedId(id), [setFocusedId]);
   const goHome = useCallback(() => setFocusedId(null), [setFocusedId]);
@@ -441,9 +458,9 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
         onClick={onSceneClick}
       >
         {/* Arrows first, so they sit behind the machines. */}
-        <FlowArrows scene={scene} active={activeArrows} />
+        <FlowArrows scene={activeScene} arrows={activeArrowGraph} active={activeArrows} />
 
-        {scene.map((s) => {
+        {activeScene.map((s) => {
           const Illustration = STATION_ILLUSTRATIONS[s.id];
           const hit = s.occupied;
           return (
@@ -500,10 +517,10 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
         {/* Guided first run: a grey hint above the next machine to try, with a
             soft pulsing outline (home view only). */}
         {tourStop && (() => {
-          const st = scene.find((x) => x.id === tourStop.id);
+          const st = activeScene.find((x) => x.id === tourStop.id);
           if (!st) return null;
           const o = st.occupied;
-          const topY = tourHintY(st, tourStop.hint, scene, !!tourStop.below);
+          const topY = tourHintY(st, tourStop.hint, activeScene, activeArrowGraph, !!tourStop.below);
           return (
             <g className="room__tour" data-testid="tour-hint" data-step={tourStop.id}>
               <rect
@@ -585,7 +602,7 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
                     data-testid="tour-next"
                     onClick={() => openStation(tourStop.id)}
                   >
-                    Next: {scene.find((x) => x.id === tourStop.id)?.label ?? tourStop.id} →
+                    Next: {activeScene.find((x) => x.id === tourStop.id)?.label ?? tourStop.id} →
                   </button>
                 )}
                 <button type="button" className="room__tour-skip" onClick={skipTour}>

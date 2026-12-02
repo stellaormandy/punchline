@@ -15,7 +15,9 @@
 
 import {
   STATIONS,
+  STATIONS_MOBILE,
   FLOW_ARROWS,
+  FLOW_ARROWS_MOBILE,
   type FlowArrow,
   type StationDef,
   type StationId,
@@ -128,6 +130,9 @@ export function layoutStation(s: StationDef): StationLayout {
 
 /** Drawn layouts for every station, in STATIONS order. */
 export const SCENE: readonly StationLayout[] = STATIONS.map(layoutStation);
+
+/** Drawn layouts for the phone arrangement. */
+export const SCENE_MOBILE: readonly StationLayout[] = STATIONS_MOBILE.map(layoutStation);
 
 /** Look up a station's drawn layout by id. */
 export function sceneFor(id: StationId, scene = SCENE): StationLayout {
@@ -260,6 +265,44 @@ function routeFor(
         { x: bx, y: by },
       ];
     }
+    case 'columnGap': {
+      // Phone layout: route keypunch (bottom-left) up into the gap above the
+      // two machine columns, across to the midline between the left and right
+      // columns, then into the left edge of `to` (the card stack). All edges
+      // are derived from the passed scene at route time, never hard-coded.
+      const fromCx = from.x + from.w / 2;
+      const toCx = to.x + to.w / 2;
+      const toCy = to.y + to.h / 2;
+
+      // Partition the scene's occupied rects into a left column (centers left
+      // of `to`) and a right column (centers at/right of `to`), excluding the
+      // `from` and `to` rects themselves, and take the midpoint of the gap
+      // between the left column's right edge and the right column's left edge.
+      const isEndpoint = (st: StationLayout) =>
+        (st.occupied.x === from.x && st.occupied.y === from.y) ||
+        (st.occupied.x === to.x && st.occupied.y === to.y);
+      const others = scene.filter((st) => !isEndpoint(st));
+      const centerX = (r: TileRect) => r.x + r.w / 2;
+      const leftCol = others.filter((st) => centerX(st.occupied) < toCx);
+      const rightCol = others.filter((st) => centerX(st.occupied) >= toCx);
+      const leftRight = leftCol.length
+        ? Math.max(...leftCol.map((st) => st.occupied.x + st.occupied.w))
+        : from.x + from.w;
+      const rightLeft = rightCol.length
+        ? Math.min(...rightCol.map((st) => st.occupied.x))
+        : to.x;
+      const midX = (leftRight + rightLeft) / 2;
+
+      // Run up into the gap above both columns' content, clear of machines.
+      const gapY = Math.min(from.y, to.y) - ARROW_GAP;
+      return [
+        { x: fromCx, y: from.y - ARROW_GAP },
+        { x: fromCx, y: gapY },
+        { x: midX, y: gapY },
+        { x: midX, y: toCy },
+        { x: to.x - ARROW_GAP, y: toCy },
+      ];
+    }
     default:
       return routeArrow(from, to);
   }
@@ -350,19 +393,34 @@ export interface ViewBox {
  * screen, with a margin around the edge.
  */
 export const HOME_MARGIN = 30;
-export const HOME_REGION: ViewBox = (() => {
-  const xs = SCENE.map((st) => st.occupied);
-  const pts = arrowGeometry().flatMap((a) => a.points);
+
+/**
+ * Compute the Home_View region for a given scene and arrow graph: the whole
+ * room, every machine and its name fully on screen, with a margin around the
+ * edge, horizontally centred on the CPU. Defaults to the desktop scene and
+ * arrows, so `homeRegion()` reproduces the desktop `HOME_REGION` exactly.
+ */
+export function homeRegion(
+  scene: readonly StationLayout[] = SCENE,
+  arrows: readonly FlowArrow[] = FLOW_ARROWS,
+): ViewBox {
+  const xs = scene.map((st) => st.occupied);
+  const pts = arrowGeometry(scene, arrows).flatMap((a) => a.points);
   const x0 = Math.min(...xs.map((r) => r.x), ...pts.map((p) => p.x)) - HOME_MARGIN;
   const y0 = Math.min(...xs.map((r) => r.y), ...pts.map((p) => p.y)) - HOME_MARGIN * 2.5;
   const x1 = Math.max(...xs.map((r) => r.x + r.w), ...pts.map((p) => p.x)) + HOME_MARGIN;
   const y1 = Math.max(...xs.map((r) => r.y + r.h), ...pts.map((p) => p.y)) + HOME_MARGIN;
   // Keep the "punchline" title (the CPU) in the horizontal centre of the page.
-  const cpu = SCENE.find((st) => st.id === 'cpu')!.occupied;
+  const cpu = scene.find((st) => st.id === 'cpu')!.occupied;
   const cx = cpu.x + cpu.w / 2;
   const half = Math.max(cx - x0, x1 - cx);
   return { x: cx - half, y: y0, w: half * 2, h: y1 - y0 };
-})();
+}
+
+export const HOME_REGION: ViewBox = homeRegion(SCENE);
+
+/** Home_View region for the phone arrangement. */
+export const HOME_REGION_MOBILE: ViewBox = homeRegion(SCENE_MOBILE, FLOW_ARROWS_MOBILE);
 
 /**
  * Compute a viewBox with the SAME aspect ratio as the screen (so nothing is
@@ -552,16 +610,30 @@ function placeCallout(
  * `avoid` rect (the info panel, in world coordinates). Callouts are placed in
  * order, so authored order is the tie-break.
  */
+/**
+ * The default set of rects a station's callout label boxes must steer clear
+ * of: every flow arrow, every OTHER station's occupied rect, and every
+ * station's name. Parameterized by scene and arrow graph (defaulting to the
+ * desktop scene and arrows), so the mobile scene can supply its own.
+ */
+export function calloutAvoid(
+  layout: StationLayout,
+  scene: readonly StationLayout[] = SCENE,
+  arrows: readonly FlowArrow[] = FLOW_ARROWS,
+): TileRect[] {
+  return [
+    ...arrowRects(scene, undefined, arrows),
+    ...scene.filter((st) => st.id !== layout.id).map((st) => st.occupied),
+    ...scene.map(nameRect),
+  ];
+}
+
 export function layoutCallouts(
   layout: StationLayout,
   specs: readonly CalloutSpec[],
   /** Extra things label boxes must not sit on (defaults to the flow arrows
    * and every other machine). */
-  avoid: readonly TileRect[] = [
-    ...arrowRects(),
-    ...SCENE.filter((st) => st.id !== layout.id).map((st) => st.occupied),
-    ...SCENE.map(nameRect),
-  ],
+  avoid: readonly TileRect[] = calloutAvoid(layout),
 ): CalloutGeometry[] {
   // Avoid everything the station visibly occupies (art + label + wordmark),
   // so label boxes never sit on top of the station's name.
@@ -793,9 +865,13 @@ export function growRegion(region: ViewBox, extra: readonly TileRect[], pad = 28
  * Thin rects covering every flow-arrow segment (padded), so label and subtext
  * boxes can steer clear of the arrows instead of sitting on top of them.
  */
-export function arrowRects(scene: readonly StationLayout[] = SCENE, pad = 8): TileRect[] {
+export function arrowRects(
+  scene: readonly StationLayout[] = SCENE,
+  pad = 8,
+  arrows: readonly FlowArrow[] = FLOW_ARROWS,
+): TileRect[] {
   const rects: TileRect[] = [];
-  for (const a of arrowGeometry(scene)) {
+  for (const a of arrowGeometry(scene, arrows)) {
     for (let i = 1; i < a.points.length; i++) {
       const p = a.points[i - 1]!;
       const q = a.points[i]!;

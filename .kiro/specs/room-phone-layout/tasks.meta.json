@@ -1,0 +1,256 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Parameterize scene-dependent helpers by scene and arrow graph (desktop defaults unchanged)": [
+      {
+        "executionId": "56266146-2775-40da-9bb5-ee80d745ea60",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188187962
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188383205
+      }
+    ],
+    "1.1 Refactor `HOME_REGION` into a `homeRegion(scene)` function": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233034
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188271703
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188382243
+      }
+    ],
+    "1.2 Parameterize `arrowRects` and the callout avoid list by scene and arrows": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233073
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188272440
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188383159
+      }
+    ],
+    "2.1 Extend the route union and add the `columnGap` case to `routeFor`": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233120
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188389976
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188464466
+      }
+    ],
+    "3.1 Add `STATIONS_MOBILE` to `src/lib/stations.ts`": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233157
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188474390
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188538474
+      }
+    ],
+    "3.2 Add `FLOW_ARROWS_MOBILE` route-override table to `src/lib/stations.ts`": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233195
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188475212
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188539362
+      }
+    ],
+    "3.3 Derive `SCENE_MOBILE` and `HOME_REGION_MOBILE` in `src/lib/sceneLayout.ts`": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233237
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188542505
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188603557
+      }
+    ],
+    "4. Checkpoint - Ensure all lib tests pass": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233277
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188607320
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188619164
+      }
+    ],
+    "5.1 Derive `activeScene` and `activeArrows` from `isMobile` in `src/components/Room.tsx`": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233322
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188702124
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188821934
+      }
+    ],
+    "5.2 Pass the active scene and arrows to arrows, callouts, tour hints, and focus framing": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233361
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188702943
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188822868
+      }
+    ],
+    "5.3 Add the optional `arrows` prop to `FlowArrows`": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233428
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188626204
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188692926
+      }
+    ],
+    "6.1 Use the phone scene and home region below the breakpoint in `IntroSplash`": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233469
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188627094
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188693719
+      }
+    ],
+    "7. Checkpoint - Ensure the full unit suite passes": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233506
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188826938
+      },
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796189185984
+      }
+    ],
+    "9. Final checkpoint - Ensure all unit and mobile e2e tests pass": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188233540
+      }
+    ],
+    "2. Add the `columnGap` arrow route shape": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188464513
+      }
+    ],
+    "3. Author the phone layout and derive its scene": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188603603
+      }
+    ],
+    "6. Align the intro splash on phones": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188693757
+      }
+    ],
+    "5. Select the active scene and arrow graph in the Room": [
+      {
+        "executionId": "68a57827-8311-4bc9-8e06-51ab46f75c10",
+        "chatSessionId": "sess_07e7aff4-d35c-4847-a7f1-fff708cb3976",
+        "timestamp": 1796188822920
+      }
+    ]
+  }
+}

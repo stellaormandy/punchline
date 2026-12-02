@@ -17,10 +17,13 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { HOME_REGION, SCENE, frameRegion, viewBoxString } from '../lib/sceneLayout.js';
+import { HOME_REGION, HOME_REGION_MOBILE, SCENE, SCENE_MOBILE, frameRegion, viewBoxString } from '../lib/sceneLayout.js';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion.js';
 import { playPunchClick } from '../lib/sound.js';
 import './IntroSplash.css';
+
+/** Below this viewport width the intro uses the phone room arrangement. */
+const MOBILE_BREAKPOINT = 768;
 
 /** Timeline (seconds). */
 const REEL_IN = 0.25;
@@ -68,15 +71,17 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
     [onDone],
   );
 
-  // Same camera as the room's home view.
-  const frame = useMemo(() => {
+  // Same camera as the room's home view (phone-aware, computed once at mount).
+  const { frame, word } = useMemo(() => {
     const vw = typeof window !== 'undefined' ? window.innerWidth || 1440 : 1440;
     const vh = typeof window !== 'undefined' ? window.innerHeight || 900 : 900;
-    return frameRegion(HOME_REGION, vw, vh);
+    const isPhone = typeof window !== 'undefined' && window.innerWidth < MOBILE_BREAKPOINT;
+    const region = isPhone ? HOME_REGION_MOBILE : HOME_REGION;
+    const scene = isPhone ? SCENE_MOBILE : SCENE;
+    const w = scene.find((s) => s.id === 'cpu')?.wordmarkPos ?? { x: 0, y: 0 };
+    return { frame: frameRegion(region, vw, vh), word: w };
   }, []);
   const viewBox = viewBoxString(frame);
-
-  const word = SCENE.find((s) => s.id === 'cpu')?.wordmarkPos ?? { x: 0, y: 0 };
 
   // Measure the word so the tape fits it. Falls back to an estimate when the
   // browser can't measure (e.g. in tests).

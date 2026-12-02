@@ -21,6 +21,7 @@ import {
   type StationLayout,
   SCENE,
 } from '../lib/sceneLayout.js';
+import { FLOW_ARROWS, type FlowArrow } from '../lib/stations.js';
 
 const ARROW_GREY = '#B4B4B4';
 const STROKE_WIDTH = 3;
@@ -31,6 +32,9 @@ const MARKER = 'flow-arrowhead';
 
 export interface FlowArrowsProps {
   scene?: readonly StationLayout[];
+  /** Connector graph to route (defaults to `FLOW_ARROWS`); the phone layout
+   *  passes `FLOW_ARROWS_MOBILE` to override per-connector route shapes. */
+  arrows?: readonly FlowArrow[];
   /** Arrows data is moving along right now ("follow your deck"), keyed
    *  "from->to"; the value is true when data moves against the arrow's
    *  drawn direction (to → from). */
@@ -40,8 +44,8 @@ export interface FlowArrowsProps {
 const ACTIVE_BLUE = '#1d49a7';
 const ACTIVE_MARKER = 'flow-arrowhead-active';
 
-export function FlowArrows({ scene = SCENE, active }: FlowArrowsProps) {
-  const arrows = useMemo(() => arrowGeometry(scene), [scene]);
+export function FlowArrows({ scene = SCENE, arrows = FLOW_ARROWS, active }: FlowArrowsProps) {
+  const geometry = useMemo(() => arrowGeometry(scene, arrows), [scene, arrows]);
 
   return (
     <g className="room__flow" aria-hidden="true" pointerEvents="none">
@@ -77,7 +81,7 @@ export function FlowArrows({ scene = SCENE, active }: FlowArrowsProps) {
         </marker>
       </defs>
 
-      {arrows.map((a) => {
+      {geometry.map((a) => {
         const on = active?.has(a.key) ?? false;
         const reverse = active?.get(a.key) ?? false;
         const d = roundedPath(trimEnds(a.points, a.bidirectional ? HEAD_LEN : 0, HEAD_LEN));

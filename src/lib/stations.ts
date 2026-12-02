@@ -241,8 +241,11 @@ export interface FlowArrow {
    * - 'aroundRight': under the machines and up the outside right edge.
    * - 'rightThenUp': out of the right side, then up into the bottom of `to`.
    * - 'downThenAcross': out of the bottom, across, then down into the top of `to`.
+   * - 'columnGap': out of the top of `from`, up into the gap above the two
+   *   columns, across to the midline between them, and into `to`'s left edge
+   *   (phone layout: the keypunch→stack connector).
    */
-  route?: 'aroundRight' | 'rightThenUp' | 'downThenAcross';
+  route?: 'aroundRight' | 'rightThenUp' | 'downThenAcross' | 'columnGap';
 }
 
 /**
@@ -271,3 +274,78 @@ export const FLOW_ARROWS: readonly FlowArrow[] = [
 export function arrowsForStation(id: StationId): FlowArrow[] {
   return FLOW_ARROWS.filter((a) => a.from === id || a.to === id);
 }
+
+/**
+ * The phone (portrait) Room layout: the same nine stations as `STATIONS`, placed
+ * in a two-column arrangement that fits a tall, narrow viewport (Requirements
+ * 1.1–1.4, 1.8). Left column top→bottom: `printer, cpu, tape, tapeStorage`;
+ * right column top→bottom: `reader, cardOutput, stack, sorter`; `keypunch`
+ * centered in the bottom row. Each authored `rect` is the exact design Data
+ * Models fraction; `tile` is derived via the same `rectToTile` mapping as
+ * `STATIONS` (fractions × Room size, top-left origin, no translation) and `pos`
+ * is the tile center. `cpu` and `keypunch` are horizontally centered in the Room
+ * (tile center x = 0.5 × ROOM_W; Requirements 1.5, 1.6): cpu 0.355 + 0.290/2 =
+ * 0.5, keypunch 0.330 + 0.340/2 = 0.5.
+ */
+export const STATIONS_MOBILE: readonly StationDef[] = (
+  [
+    {
+      id: 'printer',
+      label: 'Printer',
+      rect: { fx: 0.07, fy: 0.04, fw: 0.3, fh: 0.18 },
+    },
+    {
+      id: 'cpu',
+      label: 'CPU',
+      rect: { fx: 0.355, fy: 0.26, fw: 0.29, fh: 0.18 },
+    },
+    {
+      id: 'tape',
+      label: 'Tape drive',
+      rect: { fx: 0.07, fy: 0.48, fw: 0.3, fh: 0.2 },
+    },
+    {
+      id: 'tapeStorage',
+      label: 'Tape storage',
+      rect: { fx: 0.07, fy: 0.72, fw: 0.3, fh: 0.15 },
+    },
+    {
+      id: 'reader',
+      label: 'Card reader',
+      rect: { fx: 0.62, fy: 0.04, fw: 0.31, fh: 0.17 },
+    },
+    {
+      id: 'cardOutput',
+      label: 'Card output',
+      rect: { fx: 0.62, fy: 0.26, fw: 0.29, fh: 0.18 },
+    },
+    {
+      id: 'stack',
+      label: 'Card stack',
+      rect: { fx: 0.62, fy: 0.48, fw: 0.26, fh: 0.2 },
+    },
+    {
+      id: 'sorter',
+      label: 'Sorter',
+      rect: { fx: 0.62, fy: 0.72, fw: 0.31, fh: 0.18 },
+    },
+    {
+      id: 'keypunch',
+      label: 'Keypunch',
+      rect: { fx: 0.33, fy: 0.9, fw: 0.34, fh: 0.09 },
+    },
+  ] as const
+).map((s) => {
+  const tile = rectToTile(s.rect);
+  return { ...s, tile, pos: tileCenter(tile) };
+});
+
+/**
+ * Per-connector route overrides for the phone layout. Connectivity, direction
+ * and dotted styling stay as FLOW_ARROWS; only the drawn route shape changes.
+ */
+export const FLOW_ARROWS_MOBILE: readonly FlowArrow[] = FLOW_ARROWS.map((a) => {
+  if (a.from === 'keypunch' && a.to === 'stack') return { ...a, route: 'columnGap' };
+  if (a.from === 'cardOutput' && a.to === 'stack') return { ...a, route: undefined };
+  return a;
+});
