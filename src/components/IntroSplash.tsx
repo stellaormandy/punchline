@@ -193,6 +193,7 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
         {/* Tape line on the floor + the word, revealed left to right behind the reel. */}
         <g clipPath="url(#intro-reveal)">
           <motion.rect
+            className="intro-splash__tape"
             x={tape.x}
             y={lineY - TAPE_THICK / 2}
             width={tape.w}

@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react';
+import './lib/theme.js';
 import { DeckStoreProvider } from './components/DeckStoreProvider.js';
 import { RoomStateProvider } from './components/RoomStateProvider.js';
 import { Room } from './components/Room.js';

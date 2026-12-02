@@ -2481,3 +2481,128 @@
   color: #8e8e93;
   cursor: pointer;
 }
+
+/* ── Night mode ("after hours" room) ───────────────────────────────── */
+html[data-theme='night'] .room-scope {
+  background-color: #14151b;
+  --room-dot-color: rgba(255, 255, 255, 0.07);
+}
+
+html[data-theme='night'] .room__wordmark {
+  fill: #f5f5f7;
+}
+
+html[data-theme='night'] .room__label {
+  fill: #f2f2f7;
+}
+
+html[data-theme='night'] .room__station:not(.is-focused):hover .room__label {
+  fill: #8e8e93;
+}
+
+html[data-theme='night'] .room__start {
+  fill: #8e8e93;
+}
+
+html[data-theme='night'] .room__tour-ring {
+  stroke: #8fb0ff;
+}
+
+html[data-theme='night'] .room__flow-line:not(.is-active) {
+  stroke: #4a4b57;
+}
+
+html[data-theme='night'] #flow-arrowhead path {
+  fill: #4a4b57;
+}
+
+html[data-theme='night'] .room__flow-line.is-active {
+  stroke: #6f95ff;
+}
+
+html[data-theme='night'] #flow-arrowhead-active path {
+  fill: #6f95ff;
+}
+
+html[data-theme='night'] .room__flow-pulse {
+  stroke: #14151b;
+}
+
+/* Machines sit in a soft pool of light; the CPU's console lights glow. */
+html[data-theme='night'] .room__art {
+  filter: drop-shadow(0 0 22px rgba(120, 150, 255, 0.10));
+}
+
+html[data-theme='night'] [data-anim='cpu-lights'] {
+  filter: drop-shadow(0 0 4px rgba(90, 140, 255, 0.95)) drop-shadow(0 0 10px rgba(90, 140, 255, 0.6));
+}
+
+html[data-theme='night'] .room__callout-box,
+html[data-theme='night'] .room__detail-box {
+  fill: #262731;
+  stroke: #3a3b47;
+}
+
+html[data-theme='night'] .room__callout-text,
+html[data-theme='night'] .room__detail-text {
+  fill: #e5e5ea;
+}
+
+html[data-theme='night'] .room__callout-leader,
+html[data-theme='night'] .room__detail-arrow {
+  stroke: #6e6e78;
+}
+
+html[data-theme='night'] .room__callout-dot {
+  fill: #8e8e93;
+}
+
+html[data-theme='night'] .room__restart-btn {
+  background: rgba(38, 39, 49, 0.9);
+  border-color: #3a3b47;
+  color: #c7c7cc;
+}
+
+html[data-theme='night'] .room__restart-btn:hover {
+  color: #ffffff;
+  border-color: #5a5b67;
+}
+
+html[data-theme='night'] .room__watermark {
+  color: #5a5b67;
+}
+
+html[data-theme='night'] .intro-splash__tape {
+  fill: #e5e5ea;
+}
+
+/* Keypunch chads: paper bits knocked out of each hole, falling away. */
+.keypunch-anim {
+  position: relative;
+  display: inline-block;
+}
+
+.keypunch-anim__chads {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.chad {
+  position: absolute;
+  border-radius: 1px;
+  background: var(--color-card-face);
+  box-shadow: 0 0 0 0.5px var(--color-card-border);
+  animation: chad-fall 0.9s cubic-bezier(0.35, 0, 0.8, 0.6) forwards;
+}
+
+@keyframes chad-fall {
+  0% { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  15% { transform: translate(calc(var(--dx) * 0.2), -6px) rotate(calc(var(--r) * 0.2)); opacity: 1; }
+  100% { transform: translate(var(--dx), 90px) rotate(var(--r)); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chad { display: none; }
+}
