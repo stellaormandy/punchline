@@ -10,13 +10,18 @@
  * one saved-decks store (created, received, stack, tape, sorter).
  */
 
+import { useState } from 'react';
 import { DeckStoreProvider } from './components/DeckStoreProvider.js';
 import { Room } from './components/Room.js';
+import { IntroSplash } from './components/IntroSplash.js';
 
 export function App() {
+  // The opening tape animation plays over the room once per page load.
+  const [showIntro, setShowIntro] = useState(true);
   return (
     <DeckStoreProvider>
       <Room />
+      {showIntro && <IntroSplash onDone={() => setShowIntro(false)} />}
     </DeckStoreProvider>
   );
 }
