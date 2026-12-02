@@ -32,8 +32,14 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import {
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  within,
+} from '@testing-library/react';
 
 /**
  * Mock Framer Motion so `motion.<tag>` renders the plain intrinsic element and
@@ -81,7 +87,24 @@ const { motionMock } = vi.hoisted(() => {
 vi.mock('framer-motion', motionMock);
 
 import { Room } from '../src/components/Room.js';
+import { DeckStoreProvider } from '../src/components/DeckStoreProvider.js';
+import { RoomStateProvider } from '../src/components/RoomStateProvider.js';
 import { STATIONS } from '../src/lib/stations.js';
+
+/**
+ * The Room's focused-station panels read the shared saved-decks store and the
+ * session Room state (loaded deck, wound tape, reels), so render the Room
+ * inside both providers — exactly as App.tsx mounts it.
+ */
+function render(ui: ReactElement) {
+  return rtlRender(ui, {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <DeckStoreProvider>
+        <RoomStateProvider>{children}</RoomStateProvider>
+      </DeckStoreProvider>
+    ),
+  });
+}
 import {
   HOME_REGION,
   SCENE,

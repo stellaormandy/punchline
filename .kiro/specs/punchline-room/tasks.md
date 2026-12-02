@@ -423,6 +423,13 @@ full existing suite.
 - [ ] 25. Final checkpoint - full experience
   - Ensure all tests pass, ask the user if questions arise.
 
+- [x] 26. Station focus content: callouts, panel copy, and the core data-flow loop (Requirements 18, 19)
+  - [x] 26.1 Build `src/content/stations.ts` verbatim from `docs/station-content.md` (role, callouts with anchor point + side, how-it-worked, fun fact, CHM link, interaction); add callout geometry to `src/lib/sceneLayout.ts` (`anchorToWorld`, `layoutCallouts` placing non-overlapping label boxes). Keep the single-SVG scene, viewBox camera, and info panel as-is.
+  - [x] 26.2 Render callouts in the scene SVG on focus (thin grey leader line + light label box), fading in (static under reduced motion), readable by screen readers; show how-it-worked + fun fact + CHM "Learn more" link (new tab) above the station controls in the info panel.
+  - [x] 26.3 Add `RoomStateProvider` (session state: decoded message, loaded deck, wound tape, stored reels) and build the core flow: `CardReaderStation` (upload / drag-drop / insert saved deck, column-by-column read, warnings, Then vs Now, save as 'received'), `TapeDriveStation` ("Wind to tape": burst reels, vacuum loop, 7-track dot strip), `TapeStorageStation` (drag reel to rack or "Store"; tap a stored reel to load it back). Every drag has a button alternative; reduced motion shows end states.
+  - [x] 26.4 Extend `tests/sceneLayout.test.ts` (callout placement) and `tests/e2e/room-layout.spec.ts` (focus-mode callouts don't overlap the machine or each other). Run the unit suite once.
+  - [ ] 26.5 (deferred) Printer, Sorter, CPU "what's in memory", and remaining station interactions.
+
 ## Notes
 
 - Tasks marked with `*` are optional and can be skipped for a faster MVP; all are property-based or example/integration tests.

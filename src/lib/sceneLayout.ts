@@ -320,3 +320,137 @@ export function viewBoxString(v: ViewBox): string {
   const f = (n: number) => Math.round(n * 100) / 100;
   return `${f(v.x)} ${f(v.y)} ${f(v.w)} ${f(v.h)}`;
 }
+
+// ── Callouts ──────────────────────────────────────────────────────────────
+
+/** Where a callout's label box sits relative to its anchor point. */
+export type CalloutSide = 'top' | 'bottom' | 'left' | 'right';
+
+/** A callout as authored: an anchor in the illustration's own viewBox units. */
+export interface CalloutSpec {
+  label: string;
+  point: { x: number; y: number };
+  side: CalloutSide;
+}
+
+/** A resolved callout, in world px, ready to draw. */
+export interface CalloutGeometry {
+  label: string;
+  side: CalloutSide;
+  /** Leader-line end: the exact anchor point on the machine (world px). */
+  anchor: Point;
+  /** Where the leader line meets the label box (world px). */
+  elbow: Point;
+  /** The label box rect (world px). */
+  box: TileRect;
+}
+
+/** Label box sizing (world px). Width grows with the label's length. */
+const CALLOUT_CHAR_W = 8.2;
+const CALLOUT_PAD_X = 12;
+const CALLOUT_BOX_H = 26;
+/** Length of the leader line between the machine and the label box. */
+const CALLOUT_LEADER = 34;
+/** Keep boxes this far apart and this far from the machine (world px). */
+const CALLOUT_CLEAR = 10;
+
+function calloutBoxWidth(label: string): number {
+  return Math.round(label.length * CALLOUT_CHAR_W + CALLOUT_PAD_X * 2);
+}
+
+/**
+ * Convert an anchor point in a station's illustration viewBox units to world
+ * px, using the station's `drawn` rect (the aspect-fitted SVG viewport).
+ */
+export function anchorToWorld(layout: StationLayout, px: number, py: number): Point {
+  const a = ART_ASPECT[layout.id];
+  const kx = layout.drawn.w / a.w;
+  const ky = layout.drawn.h / a.h;
+  return { x: layout.drawn.x + px * kx, y: layout.drawn.y + py * ky };
+}
+
+/** Does rect `a` overlap rect `b` (with a clearance margin)? */
+function rectsOverlap(a: TileRect, b: TileRect, clear = CALLOUT_CLEAR): boolean {
+  return (
+    a.x < b.x + b.w + clear &&
+    a.x + a.w + clear > b.x &&
+    a.y < b.y + b.h + clear &&
+    a.y + a.h + clear > b.y
+  );
+}
+
+/**
+ * Place a label box on `side` of its anchor, then nudge it along the away-axis
+ * until it clears the machine's drawn rect, every already-placed box, and the
+ * "avoid" rect (e.g. the info panel in world space). Returns the box and the
+ * elbow point where the leader meets the box.
+ *
+ * Pure geometry: the Room renders the result; no DOM here.
+ */
+function placeCallout(
+  spec: CalloutSpec,
+  anchor: Point,
+  machine: TileRect,
+  placed: readonly TileRect[],
+  avoid?: TileRect,
+): { box: TileRect; elbow: Point } {
+  const w = calloutBoxWidth(spec.label);
+  const h = CALLOUT_BOX_H;
+
+  // Base position: the box sits one leader-length off the anchor on `side`,
+  // centered across the leader.
+  const build = (dist: number): { box: TileRect; elbow: Point } => {
+    switch (spec.side) {
+      case 'top': {
+        const box = { x: anchor.x - w / 2, y: anchor.y - dist - h, w, h };
+        return { box, elbow: { x: anchor.x, y: box.y + h } };
+      }
+      case 'bottom': {
+        const box = { x: anchor.x - w / 2, y: anchor.y + dist, w, h };
+        return { box, elbow: { x: anchor.x, y: box.y } };
+      }
+      case 'left': {
+        const box = { x: anchor.x - dist - w, y: anchor.y - h / 2, w, h };
+        return { box, elbow: { x: box.x + w, y: anchor.y } };
+      }
+      case 'right':
+      default: {
+        const box = { x: anchor.x + dist, y: anchor.y - h / 2, w, h };
+        return { box, elbow: { x: box.x, y: anchor.y } };
+      }
+    }
+  };
+
+  const blockers = avoid ? [machine, ...placed, avoid] : [machine, ...placed];
+  let dist = CALLOUT_LEADER;
+  // Push the box further out (max ~8 steps) until it clears every blocker.
+  for (let i = 0; i < 8; i++) {
+    const candidate = build(dist);
+    if (!blockers.some((b) => rectsOverlap(candidate.box, b))) return candidate;
+    dist += h + CALLOUT_CLEAR;
+  }
+  return build(dist);
+}
+
+/**
+ * Resolve every callout for a station to world geometry, placing each label box
+ * so it does not overlap the machine, any other label box, or the optional
+ * `avoid` rect (the info panel, in world coordinates). Callouts are placed in
+ * order, so authored order is the tie-break.
+ */
+export function layoutCallouts(
+  layout: StationLayout,
+  specs: readonly CalloutSpec[],
+  avoid?: TileRect,
+): CalloutGeometry[] {
+  const machine = layout.drawn;
+  const placed: TileRect[] = [];
+  const out: CalloutGeometry[] = [];
+  for (const spec of specs) {
+    const anchor = anchorToWorld(layout, spec.point.x, spec.point.y);
+    const { box, elbow } = placeCallout(spec, anchor, machine, placed, avoid);
+    placed.push(box);
+    out.push({ label: spec.label, side: spec.side, anchor, elbow, box });
+  }
+  return out;
+}

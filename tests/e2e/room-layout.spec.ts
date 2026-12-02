@@ -190,6 +190,27 @@ test.describe('Room layout', () => {
       expect(overlapDepth(m, p), 'machine hidden behind panel').toBeLessThanOrEqual(1);
       expect(overlapDepth(l, p), 'label hidden behind panel').toBeLessThanOrEqual(1);
 
+      // Callouts: their label boxes must not overlap the machine or each other.
+      const calloutBoxes: Box[] = [];
+      const boxLocs = page.locator('[data-testid="callout-box"]');
+      const nBoxes = await boxLocs.count();
+      for (let i = 0; i < nBoxes; i++) {
+        const b = await boxLocs.nth(i).boundingBox();
+        if (b) calloutBoxes.push(b);
+      }
+      for (let i = 0; i < calloutBoxes.length; i++) {
+        const cb = calloutBoxes[i]!;
+        expect(cb.width, `${id} callout ${i} width`).toBeGreaterThan(0);
+        expect(cb.height, `${id} callout ${i} height`).toBeGreaterThan(0);
+        expect(overlapDepth(cb, m), `${id} callout ${i} overlaps machine`).toBeLessThanOrEqual(2);
+        for (let j = i + 1; j < calloutBoxes.length; j++) {
+          expect(
+            overlapDepth(cb, calloutBoxes[j]!),
+            `${id} callouts ${i}/${j} overlap`,
+          ).toBeLessThanOrEqual(2);
+        }
+      }
+
       await page.keyboard.press('Escape');
       await expect(panel).toHaveCount(0);
     });

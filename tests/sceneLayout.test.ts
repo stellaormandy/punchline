@@ -17,14 +17,17 @@ import {
   HOME_REGION,
   SCENE,
   arrowGeometry,
+  anchorToWorld,
   fitAspect,
   focusRegion,
   frameRegion,
+  layoutCallouts,
   routeArrow,
   sceneFor,
   type ViewBox,
 } from '../src/lib/sceneLayout.js';
 import { STATIONS, FLOW_ARROWS, type TileRect } from '../src/lib/stations.js';
+import { STATION_CONTENT } from '../src/content/stations.js';
 
 function overlaps(a: TileRect, b: TileRect): boolean {
   return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -163,6 +166,58 @@ describe('camera', () => {
       // region's right edge, in screen px, is left of the panel
       expect((region.x + region.w - v.x) / s).toBeLessThanOrEqual(avail.w + 1e-6);
       expect((region.x - v.x) / s).toBeGreaterThanOrEqual(-1e-6);
+    }
+  });
+});
+
+describe('callout placement', () => {
+  // Overlap WITHOUT the clearance margin layoutCallouts applies, so a box that
+  // merely sits adjacent (gap >= 0) is not counted as overlapping.
+  function strictOverlap(a: TileRect, b: TileRect): boolean {
+    return overlaps(a, b);
+  }
+
+  it('anchors convert into the station drawn rect', () => {
+    for (const st of STATIONS) {
+      const layout = sceneFor(st.id);
+      const specs = STATION_CONTENT[st.id].callouts;
+      for (const spec of specs) {
+        const w = anchorToWorld(layout, spec.point.x, spec.point.y);
+        // The anchor lies within the drawn rect (± a small tolerance for
+        // points authored right on a machine edge).
+        expect(w.x).toBeGreaterThanOrEqual(layout.drawn.x - 1);
+        expect(w.x).toBeLessThanOrEqual(layout.drawn.x + layout.drawn.w + 1);
+        expect(w.y).toBeGreaterThanOrEqual(layout.drawn.y - 1);
+        expect(w.y).toBeLessThanOrEqual(layout.drawn.y + layout.drawn.h + 1);
+      }
+    }
+  });
+
+  it('places every callout box clear of the machine and of each other', () => {
+    for (const st of STATIONS) {
+      const layout = sceneFor(st.id);
+      const specs = STATION_CONTENT[st.id].callouts;
+      const placed = layoutCallouts(layout, specs);
+      expect(placed).toHaveLength(specs.length);
+
+      for (let i = 0; i < placed.length; i++) {
+        const box = placed[i]!.box;
+        // Box does not overlap the machine's drawn rect.
+        expect(strictOverlap(box, layout.drawn), `${st.id} callout ${i} over machine`).toBe(false);
+        // Box does not overlap any other placed box.
+        for (let j = 0; j < placed.length; j++) {
+          if (i === j) continue;
+          expect(strictOverlap(box, placed[j]!.box), `${st.id} callouts ${i}/${j} overlap`).toBe(false);
+        }
+        // The leader elbow touches the box edge (within 1px).
+        const e = placed[i]!.elbow;
+        const onEdge =
+          Math.abs(e.x - box.x) < 1 ||
+          Math.abs(e.x - (box.x + box.w)) < 1 ||
+          Math.abs(e.y - box.y) < 1 ||
+          Math.abs(e.y - (box.y + box.h)) < 1;
+        expect(onEdge, `${st.id} callout ${i} elbow off-box`).toBe(true);
+      }
     }
   });
 });

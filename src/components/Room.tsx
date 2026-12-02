@@ -23,22 +23,28 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Lightbulb } from 'lucide-react';
 import type { StationId } from '../lib/stations.js';
 import {
   HOME_REGION,
   SCENE,
   focusRegion,
   frameRegion,
+  layoutCallouts,
   sceneFor,
   viewBoxString,
+  type CalloutGeometry,
   type StationLayout,
 } from '../lib/sceneLayout.js';
+import { STATION_CONTENT } from '../content/stations.js';
 import { STATION_ILLUSTRATIONS } from './illustrations/index.js';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion.js';
 import { FlowArrows } from './FlowArrows.js';
 import { KeypunchStation } from './stations/KeypunchStation.js';
 import { CardStackStation } from './stations/CardStackStation.js';
+import { CardReaderStation } from './stations/CardReaderStation.js';
+import { TapeDriveStation } from './stations/TapeDriveStation.js';
+import { TapeStorageStation } from './stations/TapeStorageStation.js';
 
 /** Framer Motion spring for camera moves (when motion is allowed). */
 const CAMERA_SPRING = { type: 'spring', stiffness: 120, damping: 22, mass: 0.9 } as const;
@@ -49,38 +55,19 @@ const MOBILE_BREAKPOINT = 768;
 /** Fallback viewport when the container cannot be measured (e.g. jsdom). */
 const FALLBACK_SIZE = { w: 1440, h: 900 };
 
-/**
- * Short, plain-language notes about each real 1960s machine. No company
- * names, logos, model numbers, or trademarks.
- */
-const HOW_IT_WORKED: Record<StationId, string> = {
-  cpu:
-    'The processor did arithmetic, made decisions, and copied or compared data one instruction at a time. It pulled data in from the card reader or tape drives and sent results out to the printer, the card punch, or back to tape.',
-  keypunch:
-    'An operator typed at a keypunch, which punched rectangular holes into stiff paper cards, one card per line of up to 80 characters. Each key press punched the pattern of holes that stood for one letter.',
-  reader:
-    'A card reader pulled cards through one at a time and turned each hole into an electrical signal for the processor. A single deck could be hundreds or thousands of cards, fed through at hundreds of cards a minute.',
-  cardOutput:
-    'The reader and the card punch were two halves of the same cabinet. Cards went in one side to be read, and the computer could punch fresh decks of results out the other side.',
-  stack:
-    'Programs and data lived as boxes of cards, each card holding one line of up to 80 characters. A sequence number in the last columns kept a deck in order, because dropping a box could scramble the whole thing.',
-  tape:
-    'Reels of magnetic tape stored far more than cards and could be read back quickly. The reels spun as data was written or read, with a loop of tape held in a vacuum column so it could start and stop without snapping.',
-  tapeStorage:
-    'Tapes were taken off the drive and filed on racks, sometimes for years, each reel labelled by hand. When a job needed old data, an operator found the right reel and mounted it back on a drive.',
-  printer:
-    'A line printer printed a whole line of characters at once onto continuous folded paper, so results came out as a long printed strip rather than on a screen.',
-  sorter:
-    'A sorting machine read one column of every card and dropped each card into a pocket by its value. Running the deck through once per column put thousands of cards into order.',
-};
-
-/** Per-station controls shown in the info panel. */
+/** Per-station interactive controls shown in the info panel. */
 function stationControls(id: StationId) {
   switch (id) {
     case 'keypunch':
       return <KeypunchStation />;
     case 'stack':
       return <CardStackStation />;
+    case 'reader':
+      return <CardReaderStation />;
+    case 'tape':
+      return <TapeDriveStation />;
+    case 'tapeStorage':
+      return <TapeStorageStation />;
     default:
       return <p className="room__panel-soon">Hands-on controls for this machine are coming soon.</p>;
   }
@@ -166,6 +153,14 @@ export function Room({ scene = SCENE }: RoomProps) {
 
   const transition = reducedMotion ? { duration: 0 } : CAMERA_SPRING;
   const focused = focusedId ? sceneFor(focusedId, scene) : null;
+  const focusedContent = focusedId ? STATION_CONTENT[focusedId] : null;
+
+  // Callouts for the focused station, resolved to world geometry. Placed so no
+  // label box overlaps the machine or another label box (sceneLayout math).
+  const callouts = useMemo<CalloutGeometry[]>(() => {
+    if (!focused || !focusedContent) return [];
+    return layoutCallouts(focused, focusedContent.callouts);
+  }, [focused, focusedContent]);
 
   return (
     <div
@@ -250,9 +245,24 @@ export function Room({ scene = SCENE }: RoomProps) {
             </g>
           );
         })}
+
+        {/* Callouts for the focused station: thin grey leader lines to the
+            machine parts + short labels in light boxes. Inside the scene SVG so
+            they move with the camera. Fade in on focus; static (shown at once)
+            under reduced motion. */}
+        {focusedId && focusedContent && (
+          <CalloutLayer
+            key={focusedId}
+            callouts={callouts}
+            reducedMotion={reducedMotion}
+            explanations={Object.fromEntries(
+              focusedContent.callouts.map((c) => [c.label, c.text]),
+            )}
+          />
+        )}
       </motion.svg>
 
-      {focused && (
+      {focused && focusedContent && (
         <motion.aside
           key={focused.id}
           className="room__panel"
@@ -271,11 +281,103 @@ export function Room({ scene = SCENE }: RoomProps) {
               <span>Back to room</span>
             </button>
             <h2 className="room__panel-title">{focused.label}</h2>
-            <p className="room__panel-text">{HOW_IT_WORKED[focused.id]}</p>
+
+            {/* How it really worked (plain language, no trademarks). */}
+            <p className="room__panel-text">{focusedContent.howItWorked}</p>
+
+            {/* Fun fact. */}
+            <p className="room__panel-fact">
+              <Lightbulb size={16} aria-hidden="true" />
+              <span>
+                <strong>Fun fact:</strong> {focusedContent.funFact}
+              </span>
+            </p>
+
+            {/* Learn more at the Computer History Museum (new tab). */}
+            <p className="room__panel-link">
+              <a
+                href={focusedContent.learnMore.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Learn more at the Computer History Museum
+                <ExternalLink size={14} aria-hidden="true" />
+              </a>
+            </p>
+
+            {/* The station's main interaction. */}
             <div className="room__panel-controls">{stationControls(focused.id)}</div>
           </section>
         </motion.aside>
       )}
     </div>
+  );
+}
+
+/**
+ * Draws the focused station's callouts inside the scene SVG: a thin grey leader
+ * line from each machine part to a light label box. Fades in on focus; under
+ * reduced motion everything appears at once (no fade).
+ */
+function CalloutLayer({
+  callouts,
+  reducedMotion,
+  explanations,
+}: {
+  callouts: CalloutGeometry[];
+  reducedMotion: boolean;
+  explanations: Record<string, string>;
+}) {
+  return (
+    <g className="room__callouts">
+      {callouts.map((c, i) => {
+          const textX = c.box.x + c.box.w / 2;
+          const textY = c.box.y + c.box.h / 2;
+          return (
+            <motion.g
+              key={c.label}
+              className="room__callout"
+              role="note"
+              aria-label={`${c.label}: ${explanations[c.label] ?? ''}`}
+              initial={reducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={reducedMotion ? { duration: 0 } : { duration: 0.25, delay: i * 0.06 }}
+            >
+              <title>{`${c.label}: ${explanations[c.label] ?? ''}`}</title>
+              {/* Leader line: anchor (on the machine) → elbow (at the box). */}
+              <line
+                className="room__callout-leader"
+                x1={c.anchor.x}
+                y1={c.anchor.y}
+                x2={c.elbow.x}
+                y2={c.elbow.y}
+              />
+              {/* A small dot right on the machine part. */}
+              <circle className="room__callout-dot" cx={c.anchor.x} cy={c.anchor.y} r={3} />
+              {/* The label box. */}
+              <rect
+                className="room__callout-box"
+                data-testid="callout-box"
+                data-callout={c.label}
+                x={c.box.x}
+                y={c.box.y}
+                width={c.box.w}
+                height={c.box.h}
+                rx={8}
+              />
+              <text
+                className="room__callout-text"
+                x={textX}
+                y={textY}
+                textAnchor="middle"
+                dominantBaseline="central"
+                aria-hidden="true"
+              >
+                {c.label}
+              </text>
+            </motion.g>
+          );
+        })}
+    </g>
   );
 }

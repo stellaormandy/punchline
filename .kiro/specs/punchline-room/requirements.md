@@ -1,4 +1,4 @@
-# Requirements Document
+ # Requirements Document
 
 ## Introduction
 
@@ -306,6 +306,34 @@ The Room layout is a free arrangement of nine Station_Tiles positioned by fracti
 6. WHEN the E2E_Layout_Check reads the bounding boxes at the Home_View and at each focused Station, THE E2E_Layout_Check SHALL fail if any Machine_Illustration or any Station name label has a bounding box with zero width or zero height.
 7. WHEN the E2E_Layout_Check reads a Data_Flow_Arrow at the Home_View, THE E2E_Layout_Check SHALL fail if either endpoint of that Data_Flow_Arrow lies more than 20 pixels outside the Station_Rect of the connected Station at that endpoint.
 8. THE System SHALL include the E2E_Layout_Check in the standard UI-verification checks required by the tech.md UI-verification steering rule and SHALL run the E2E_Layout_Check before a UI or layout task is marked done.
+
+### Requirement 18: Station focus content (callouts, explanation, interaction)
+
+**User Story:** As a visitor, I want a focused machine to label its real parts and explain how it worked, with its hands-on controls right there, so that I both learn the machine and can use it.
+
+The content source of truth is `docs/station-content.md` (callouts, "How it really worked", fun fact, Computer History Museum link, interaction, and the "Callout anchors" table). The wording is copied verbatim into `src/content/stations.ts`; no facts are invented.
+
+#### Acceptance Criteria
+
+1. WHEN a Station is focused, THE System SHALL fade in that Station's Callouts inside the scene SVG, each a short label in a light box with a thin grey leader line pointing at the matching part of that Machine_Illustration.
+2. THE System SHALL end each Callout's leader line at the exact point listed in the "Callout anchors" table in `docs/station-content.md`, converted to world coordinates using that Station's `drawn` rect, and SHALL place the Callout's label box on the listed side.
+3. THE System SHALL place each Callout label box so it does not overlap the Machine_Illustration, any other Callout label box, or the info panel.
+4. WHILE a Station is focused, THE System SHALL show in the info panel that Station's "How it really worked" note, its fun fact, and a "Learn more at the Computer History Museum" link that opens in a new browser tab, above the Station's controls.
+5. WHILE a Station is focused, THE System SHALL make that Station's main interaction available in the info panel.
+6. THE System SHALL make Callouts readable by assistive technology, exposing each Callout's label together with its explanation.
+7. WHILE Reduced_Motion_Mode is active, THE System SHALL show the Callouts and the interaction end states without fade or motion animation.
+8. THE System SHALL take all Station focus content verbatim from `docs/station-content.md` and SHALL NOT add facts that are not in that document.
+
+### Requirement 19: Core data-flow interactions (reader, tape drive, tape storage)
+
+**User Story:** As a visitor, I want to read a deck, wind it to tape, and file the reel, so that I can follow one message through the room.
+
+#### Acceptance Criteria
+
+1. WHEN the user inserts a deck at the Card_Reader_Station, by choosing a Saved_Deck from the Card_Stack_Station or uploading a friend's Deck image, THE System SHALL read it column by column using the existing decode UI (warnings, Then_Vs_Now_View) and SHALL offer saving it as a "received" Saved_Deck.
+2. WHEN the user presses "Wind to tape" at the Tape_Drive_Station with a Deck loaded, THE System SHALL spin the reels in bursts, move the vacuum-column tape loop, and show the message as a strip of 7-track dots with one stripe per character, producing a tape reel.
+3. WHEN the user drags the produced reel onto the rack at the Tape_Storage_Station, or presses "Store", THE System SHALL file the reel on the rack; and WHEN the user taps a stored reel, THE System SHALL load it back onto the Tape_Drive_Station.
+4. THE System SHALL provide a button alternative for every drag interaction, SHALL make Callouts readable by screen readers, and WHILE Reduced_Motion_Mode is active SHALL show end states without animation.
 
 ## Task Ordering Note (context for the Tasks phase)
 

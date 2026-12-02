@@ -11,12 +11,15 @@
  */
 
 import { DeckStoreProvider } from './components/DeckStoreProvider.js';
+import { RoomStateProvider } from './components/RoomStateProvider.js';
 import { Room } from './components/Room.js';
 
 export function App() {
   return (
     <DeckStoreProvider>
-      <Room />
+      <RoomStateProvider>
+        <Room />
+      </RoomStateProvider>
     </DeckStoreProvider>
   );
 }
