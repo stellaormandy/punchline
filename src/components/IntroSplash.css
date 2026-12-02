@@ -15,11 +15,4 @@
   height: 100%;
 }
 
-/* The splash word reuses .room__wordmark so it matches the room's title. */
-.intro-splash .room__wordmark {
-  font-family: inherit;
-  font-size: 52px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  fill: #1c1c1e;
-}
+/* The splash word uses .room__wordmark from app.css, so it matches the room's title exactly. */

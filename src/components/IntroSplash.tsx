@@ -153,10 +153,10 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
   // black line. The reel sits on that line and rolls along it, left to right,
   // leaving the tape behind it; the letters appear above the tape as it passes.
   const lineY = word.y + box.h * 0.22;
-  const reelR = box.h * 0.42;
+  const reelR = box.h * 0.28;
   // The tape runs a little past each end of the word: a clean solid line with
   // rounded ends; the reel comes to rest on its right end.
-  const padX = box.h * 0.6;
+  const padX = box.h * 0.4;
   const tape = { x: box.x - padX, w: box.w + padX * 2 };
   const reelCy = lineY - reelR;
   const startX = tape.x;
