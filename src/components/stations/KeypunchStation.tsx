@@ -26,8 +26,8 @@ export function KeypunchStation() {
   return (
     <div className="keypunch-station">
       <Compose
-        onDeckFinished={(message) => {
-          store.addDeck(message);
+        onDeckFinished={(message, from) => {
+          store.addDeck(message, 'created', from);
           if (!room) return;
           room.pulse('keypunch', 'punch', PUNCH_MS);
           room.addLog(`Keypunch → Card stack: punched "${message.length > 24 ? `${message.slice(0, 23)}…` : message}"`);

@@ -21,6 +21,7 @@
  * reel is never in two places at once.
  */
 
+import { playMachineSound } from '../lib/sound.js';
 import {
   createContext,
   useCallback,
@@ -77,6 +78,8 @@ export interface RoomState {
   loadedDeck: LoadedDeck | null;
   loadDeck(deck: LoadedDeck): void;
   clearLoadedDeck(): void;
+  /** Wipe the CPU's memory (the reel on the tape drive stays put). */
+  clearMemory(): void;
 
   tape: WoundTape | null;
   /** Wind the loaded deck onto tape. Returns null when nothing is loaded. */
@@ -218,6 +221,7 @@ export function RoomStateProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const pulse = useCallback((station: StationId, kind: string, ms: number) => {
+    playMachineSound(station, kind, ms);
     setActivity((prev) => ({ ...prev, [station]: kind }));
     const old = timers.current.get(station);
     if (old !== undefined) window.clearTimeout(old);
@@ -249,6 +253,11 @@ export function RoomStateProvider({ children }: { children: React.ReactNode }) {
   const clearLoadedDeck = useCallback(() => {
     setLoadedDeck(null);
     setTape(null);
+  }, []);
+
+  const clearMemory = useCallback(() => {
+    setMemory(null);
+    setLoadedDeck(null);
   }, []);
 
   const windToTape = useCallback((): WoundTape | null => {
@@ -293,6 +302,7 @@ export function RoomStateProvider({ children }: { children: React.ReactNode }) {
       loadedDeck,
       loadDeck,
       clearLoadedDeck,
+      clearMemory,
       tape,
       windToTape,
       reels,
@@ -311,6 +321,7 @@ export function RoomStateProvider({ children }: { children: React.ReactNode }) {
       loadedDeck,
       loadDeck,
       clearLoadedDeck,
+      clearMemory,
       tape,
       windToTape,
       reels,

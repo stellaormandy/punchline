@@ -5,15 +5,19 @@
  * reels) and reloads the page, so the intro plays and the room starts fresh.
  */
 
-import { useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { isMuted, onMutedChange, setMuted, SOUND_KEY } from '../lib/sound.js';
 import { SAVED_DECKS_KEY } from '../lib/savedDecks.js';
 import { REELS_KEY } from './RoomStateProvider.js';
+import { NAME_KEY } from '../lib/shareLink.js';
+
+/** Every localStorage key Punchline writes. */
+export const ALL_KEYS = [SAVED_DECKS_KEY, REELS_KEY, NAME_KEY, 'punchline.tour.v1', SOUND_KEY];
 
 export function restartRoom(): void {
   try {
-    globalThis.localStorage?.removeItem(SAVED_DECKS_KEY);
-    globalThis.localStorage?.removeItem(REELS_KEY);
+    for (const k of ALL_KEYS) globalThis.localStorage?.removeItem(k);
   } catch {
     /* storage unavailable: nothing to clear */
   }
@@ -25,13 +29,16 @@ export function RestartButton() {
   return (
     <div className="room__restart" onClick={(e) => e.stopPropagation()}>
       {!asking ? (
-        <button type="button" className="room__restart-btn" onClick={() => setAsking(true)}>
-          <RotateCcw size={14} aria-hidden="true" />
-          Restart
-        </button>
+        <div className="room__restart-row">
+          <button type="button" className="room__restart-btn" onClick={() => setAsking(true)}>
+            <RotateCcw size={14} aria-hidden="true" />
+            Restart
+          </button>
+          <SoundToggle />
+        </div>
       ) : (
         <div className="room__restart-confirm" role="alertdialog" aria-label="Restart Punchline?">
-          <p>Start over? This erases your decks and tape reels on this device.</p>
+          <p>Start over? This erases your decks, tape reels and name on this device.</p>
           <div className="room__restart-actions">
             <button type="button" className="room__restart-yes" onClick={restartRoom}>
               Start over
@@ -43,5 +50,23 @@ export function RestartButton() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Sound on / off (remembered on this device). */
+export function SoundToggle() {
+  const [muted, setM] = useState(isMuted);
+  useEffect(() => onMutedChange(setM), []);
+  return (
+    <button
+      type="button"
+      className="room__restart-btn"
+      aria-pressed={!muted}
+      aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+      onClick={() => setMuted(!muted)}
+    >
+      {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
+      {muted ? 'Sound off' : 'Sound on'}
+    </button>
   );
 }

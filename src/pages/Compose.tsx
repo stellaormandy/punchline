@@ -4,12 +4,20 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Share2, Sparkles } from 'lucide-react';
+import { Copy, Dices, Download, Share2, Sparkles } from 'lucide-react';
+import { surpriseMessage } from '../lib/surprise.js';
 import {
   sanitise,
   type ColumnPunches,
 } from '../lib/hollerith.js';
-import { buildDeck, MAX_MESSAGE_LENGTH, type Card as CardModel } from '../lib/deck.js';
+import {
+  buildDeck,
+  MAX_FROM_LENGTH,
+  MAX_MESSAGE_LENGTH,
+  sanitiseFrom,
+  type Card as CardModel,
+} from '../lib/deck.js';
+import { NAME_KEY, shareLinkFor, shareText } from '../lib/shareLink.js';
 import { renderDeckToBlob } from '../lib/render.js';
 import { Card } from '../components/Card.js';
 import { Keypunch } from '../components/Keypunch.js';
@@ -23,12 +31,30 @@ export interface ComposeProps {
    * Used by the Keypunch station to persist the new deck to the saved-decks
    * store. Optional so the standalone Compose flow is unchanged when omitted.
    */
-  onDeckFinished?: (message: string) => void;
+  onDeckFinished?: (message: string, from?: string) => void;
 }
 
 export function Compose({ onDeckFinished }: ComposeProps = {}) {
   const { ref: cardAreaRef, scale: cardScale } = useFitCardScale<HTMLElement>(0.82, 0.3);
   const [rawInput, setRawInput] = useState('');
+  // Optional sender name, punched on a FROM header card; remembered on this device.
+  const [fromInput, setFromInput] = useState(() => {
+    try {
+      return globalThis.localStorage?.getItem(NAME_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  });
+  const from = sanitiseFrom(fromInput);
+  useEffect(() => {
+    try {
+      if (fromInput.trim()) globalThis.localStorage?.setItem(NAME_KEY, fromInput);
+      else globalThis.localStorage?.removeItem(NAME_KEY);
+    } catch {
+      /* ignore */
+    }
+  }, [fromInput]);
+  const [copied, setCopied] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
@@ -47,10 +73,10 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
         0,
         firstNSupported(rawInput, MAX_MESSAGE_LENGTH),
       );
-      return { sanitised: sanitise(clamped), cards: buildDeck(clamped) };
+      return { sanitised: sanitise(clamped), cards: buildDeck(clamped, undefined, from) };
     }
-    return { sanitised: s, cards: buildDeck(s.text) };
-  }, [rawInput]);
+    return { sanitised: s, cards: buildDeck(s.text, undefined, from) };
+  }, [rawInput, from]);
 
   // Reset active card and animation state when the deck changes.
   useEffect(() => {
@@ -93,8 +119,25 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
     setActiveCardIndex(0);
     // The deck is finished once the user commits the punch and the message is
     // valid; hand the sanitised text to the station so it can save the deck.
-    onDeckFinished?.(sanitised.text);
-  }, [sanitised, onDeckFinished]);
+    onDeckFinished?.(sanitised.text, from || undefined);
+  }, [sanitised, onDeckFinished, from]);
+
+  // The friendly share message, with a link that drops the deck on a friend's stack.
+  const shareLink = useMemo(
+    () => (typeof window === 'undefined' ? '' : shareLinkFor({ message: sanitised.text, from: from || undefined })),
+    [sanitised.text, from],
+  );
+  const shareMessage = shareText({ message: sanitised.text, from: from || undefined }, shareLink);
+
+  const handleCopy = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(shareMessage);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }, [shareMessage]);
 
   const handleAnimDone = useCallback(() => {
     setIsAnimating(false);
@@ -111,22 +154,20 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
     try {
       const blob = await fetch(shareUrl).then((r) => r.blob());
       const file = new File([blob], 'punchline-deck.png', { type: 'image/png' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'Punchline deck',
-        });
+      if (navigator.canShare?.({ files: [file], text: shareMessage })) {
+        await navigator.share({ files: [file], title: 'Punchline deck', text: shareMessage });
         return;
       }
-    } catch {
-      // fall through to download
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
     }
-    // Fallback: download
+    // Fallback: copy the message (with link) and download the image.
+    await handleCopy();
     const a = document.createElement('a');
     a.href = shareUrl;
     a.download = 'punchline-deck.png';
     a.click();
-  }, [shareUrl]);
+  }, [shareUrl, shareMessage, handleCopy]);
 
   const handleDownload = useCallback(() => {
     if (!shareUrl) return;
@@ -162,6 +203,14 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
           maxLength={MAX_MESSAGE_LENGTH * 2}
         />
         <div className="compose__meta">
+          <button
+            type="button"
+            className="link-btn compose__surprise"
+            onClick={() => setRawInput((prev) => surpriseMessage(prev))}
+          >
+            <Dices size={16} aria-hidden="true" />
+            Surprise me
+          </button>
           <span
             className={`compose__count ${
               sanitised.text.length >= MAX_MESSAGE_LENGTH
@@ -172,6 +221,19 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
             {sanitised.text.length} / {MAX_MESSAGE_LENGTH}
           </span>
         </div>
+
+        <label htmlFor="compose-from" className="inset-group__label compose__from-label">
+          From <span className="compose__optional">(optional)</span>
+        </label>
+        <input
+          id="compose-from"
+          className="compose__from"
+          value={fromInput}
+          onChange={(e) => setFromInput(e.target.value)}
+          placeholder="Your name, punched on a header card"
+          maxLength={MAX_FROM_LENGTH}
+          autoComplete="given-name"
+        />
 
         {hasLowercase && (
           <p className="notice notice--info" role="status">
@@ -292,8 +354,11 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
             <p className="share-panel__loading">Rendering deck…</p>
           )}
           <p className="share-panel__hint">
-            This image contains your whole message as punched holes. Anyone can
-            decode it on the Decode tab.
+            This image holds your whole message as punched holes. Send it with
+            this note, and your friend can feed it into the card reader:
+          </p>
+          <p className="share-panel__message" data-testid="share-message">
+            {shareMessage}
           </p>
           <div className="share-panel__actions">
             <button
@@ -313,6 +378,10 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
             >
               <Share2 size={18} aria-hidden="true" />
               Share…
+            </button>
+            <button type="button" className="btn btn--secondary" onClick={handleCopy}>
+              <Copy size={18} aria-hidden="true" />
+              {copied ? 'Copied!' : 'Copy message'}
             </button>
           </div>
         </div>

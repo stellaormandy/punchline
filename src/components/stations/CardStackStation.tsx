@@ -21,6 +21,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { shareLinkFor, shareText } from '../../lib/shareLink.js';
 import {
   ChevronLeft,
   ChevronRight,
@@ -136,17 +137,21 @@ export function CardStackStation() {
     try {
       const blob = await renderDeckToBlob(activeDeck.cards);
       const file = new File([blob], 'punchline-deck.png', { type: 'image/png' });
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'Punchline deck',
-        });
+      const deck = { message: activeDeck.message, from: activeDeck.from };
+      const text = shareText(deck, shareLinkFor(deck));
+      if (navigator.canShare?.({ files: [file], text })) {
+        await navigator.share({ files: [file], title: 'Punchline deck', text });
         return;
       }
-      // Fallback: download the PNG.
+      // Fallback: copy the message (with link) and download the PNG.
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        /* ignore */
+      }
       downloadBlob(blob);
     } catch (err) {
-      console.error('Failed to share deck', err);
+      if ((err as { name?: string })?.name !== 'AbortError') console.error('Failed to share deck', err);
     }
   }, [activeDeck, downloadBlob]);
 
@@ -263,6 +268,11 @@ export function CardStackStation() {
         <div className="card-stack__selected inset-group">
           <div className="card-stack__selected-head">
             <OriginBadge origin={activeDeck.origin} />
+            {activeDeck.from && (
+              <span className="deck-from" data-testid="deck-from">
+                From {activeDeck.from}
+              </span>
+            )}
             <span className="card-stack__selected-chars">
               {activeDeck.message.length}{' '}
               {activeDeck.message.length === 1 ? 'character' : 'characters'}

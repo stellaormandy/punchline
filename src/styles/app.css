@@ -2174,3 +2174,182 @@
   pointer-events: none;
   user-select: none;
 }
+
+/* Compose: optional sender name + share message */
+.compose__from-label {
+  margin-top: 12px;
+}
+
+.compose__optional {
+  font-weight: 400;
+  color: #8e8e93;
+}
+
+.compose__from {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #e0e0e5;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.95rem;
+  background: #ffffff;
+}
+
+.share-panel__message {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f2f2f5;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #3a3a3c;
+  word-break: break-word;
+}
+
+.deck-from {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #1d49a7;
+}
+
+.reader-readout__from {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+  color: #6e6e73;
+}
+
+/* Toast shown when a shared deck link is opened. */
+.shared-landing {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 8px 28px rgba(28, 28, 30, 0.16);
+  color: #3a3a3c;
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+
+.shared-landing p {
+  margin: 0;
+  flex: 1;
+}
+
+.shared-landing svg {
+  flex: none;
+  margin-top: 2px;
+  color: #1d49a7;
+}
+
+.shared-landing button {
+  flex: none;
+  border: none;
+  background: none;
+  padding: 2px;
+  color: #8e8e93;
+  cursor: pointer;
+}
+
+.compose__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.compose__surprise {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.cpu-memory__clear {
+  margin-top: 10px;
+}
+
+.cpu-memory__confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 0.85rem;
+  color: #3a3a3c;
+}
+
+.cpu-memory__confirm span {
+  flex-basis: 100%;
+}
+
+.btn--danger {
+  background: #d70015;
+  color: #ffffff;
+}
+
+/* Guided first run: soft pulsing outline around the next machine. */
+.room__tour-ring {
+  fill: none;
+  stroke: #1d49a7;
+  stroke-width: 3;
+  stroke-dasharray: 10 8;
+  opacity: 0.35;
+  pointer-events: none;
+  animation: room-tour-pulse 1.8s ease-in-out infinite;
+  transition: opacity 0.25s ease;
+}
+
+@keyframes room-tour-pulse {
+  0%, 100% { opacity: 0.15; }
+  50% { opacity: 0.5; }
+}
+
+.room:not([data-focused="none"]) .room__tour-ring {
+  animation: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room__tour-ring { animation: none; opacity: 0.3; }
+}
+
+.room__restart-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* Title letters: hidden under the intro, then punched in one by one. */
+.room__wordmark-letter {
+  text-anchor: start;
+  transform-box: fill-box;
+  transform-origin: 50% 80%;
+}
+
+.room__wordmark-letter.is-waiting {
+  opacity: 0;
+}
+
+.room__wordmark-letter.is-pop {
+  animation: wordmark-punch 0.42s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+@keyframes wordmark-punch {
+  0% { opacity: 0; transform: translateY(-14px) scale(1.5); }
+  55% { opacity: 1; transform: translateY(2px) scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room__wordmark-letter.is-pop { animation: none; }
+}

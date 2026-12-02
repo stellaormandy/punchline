@@ -42,6 +42,8 @@ export interface SavedDeckRecord {
    * the Card output.
    */
   origin: DeckOrigin;
+  /** Optional sender name, punched on a "FROM:" header card. */
+  from?: string;
 }
 
 /** The persisted envelope written to localStorage. */
@@ -69,6 +71,7 @@ export function serializeDecks(records: readonly SavedDeckRecord[]): string {
       created: r.created,
       message: r.message,
       origin: r.origin,
+      ...(r.from ? { from: r.from } : {}),
     })),
   };
   return JSON.stringify(envelope);
@@ -105,7 +108,9 @@ function parseRecord(raw: unknown): SavedDeckRecord | null {
     origin = parsed;
   }
 
-  return { id: obj.id, created: obj.created, message: obj.message, origin };
+  const rec: SavedDeckRecord = { id: obj.id, created: obj.created, message: obj.message, origin };
+  if (typeof obj.from === 'string' && obj.from.trim()) rec.from = obj.from;
+  return rec;
 }
 
 /**
@@ -146,7 +151,7 @@ export function deserializeDecks(raw: string | null): SavedDeckRecord[] {
 
 /** Rebuild UI decks (records + cards) from records, using buildDeck. */
 export function hydrate(records: readonly SavedDeckRecord[]): SavedDeck[] {
-  return records.map((r) => ({ ...r, cards: buildDeck(r.message) }));
+  return records.map((r) => ({ ...r, cards: buildDeck(r.message, undefined, r.from) }));
 }
 
 // ── Sorting ──────────────────────────────────────────────────────────────────
@@ -192,6 +197,7 @@ export function addRecord(
   records: readonly SavedDeckRecord[],
   message: string,
   origin: DeckOrigin = 'created',
+  from?: string,
 ): SavedDeckRecord[] {
   const record: SavedDeckRecord = {
     id: generateId(),
@@ -199,6 +205,7 @@ export function addRecord(
     message,
     origin,
   };
+  if (from && from.trim()) record.from = from.trim();
   return [record, ...records];
 }
 

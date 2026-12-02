@@ -16,16 +16,28 @@ import { DeckStoreProvider } from './components/DeckStoreProvider.js';
 import { RoomStateProvider } from './components/RoomStateProvider.js';
 import { Room } from './components/Room.js';
 import { IntroSplash } from './components/IntroSplash.js';
+import { SharedDeckLanding } from './components/SharedDeckLanding.js';
 
 export function App() {
   // The opening tape animation plays over the room once per page load.
   const [showIntro, setShowIntro] = useState(true);
+  // The title's letters pop in as the intro fades into the room.
+  const [titleReady, setTitleReady] = useState(false);
   return (
     <DeckStoreProvider>
       <RoomStateProvider>
-        <Room />
+        <Room titleReady={titleReady} />
       </RoomStateProvider>
-      {showIntro && <IntroSplash onDone={() => setShowIntro(false)} />}
+      {showIntro && (
+        <IntroSplash
+          onFadeStart={() => setTitleReady(true)}
+          onDone={() => {
+            setTitleReady(true);
+            setShowIntro(false);
+          }}
+        />
+      )}
+      <SharedDeckLanding />
     </DeckStoreProvider>
   );
 }

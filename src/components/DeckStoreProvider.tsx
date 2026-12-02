@@ -46,12 +46,12 @@ export interface DeckStore {
    * Build + prepend + persist a deck with the given origin (default 'created').
    * Returns the newly created hydrated deck. (6.4, 6.5, 7.14, 7.15, 8.2)
    */
-  addDeck(message: string, origin?: DeckOrigin): SavedDeck;
+  addDeck(message: string, origin?: DeckOrigin, from?: string): SavedDeck;
   /**
    * Convenience wrapper for addDeck(message, 'received'); used by the Card
    * reader station's "Save to stack" control after a successful decode.
    */
-  addReceivedDeck(message: string): SavedDeck;
+  addReceivedDeck(message: string, from?: string): SavedDeck;
   /** Remove a deck by id and persist. (8.4, 12.3) */
   deleteDeck(id: string): void;
   /** Current selection for the stack / send controls. */
@@ -152,8 +152,8 @@ export function DeckStoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addDeck = useCallback(
-    (message: string, origin: DeckOrigin = 'created'): SavedDeck => {
-      const next = addRecord(recordsRef.current, message, origin);
+    (message: string, origin: DeckOrigin = 'created', from?: string): SavedDeck => {
+      const next = addRecord(recordsRef.current, message, origin, from);
       const created = next[0]!; // addRecord prepends regardless of origin.
       commit(next);
       persist(next);
@@ -163,7 +163,7 @@ export function DeckStoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addReceivedDeck = useCallback(
-    (message: string): SavedDeck => addDeck(message, 'received'),
+    (message: string, from?: string): SavedDeck => addDeck(message, 'received', from),
     [addDeck],
   );
 

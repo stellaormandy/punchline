@@ -134,6 +134,8 @@ function computeTransform(p: PixelView, nCards: number) {
 export interface DecodeResult {
   message: string;
   warnings: DecodeWarning[];
+  /** Sender name from the deck's "FROM:" header card, if any. */
+  from?: string;
 }
 
 export function decodePixels(p: PixelView): DecodeResult {
@@ -158,7 +160,8 @@ export function decodePixels(p: PixelView): DecodeResult {
   const est = (canonicalH - 2 * deckMargin + DECK_GAP) / (CARD_HEIGHT + DECK_GAP);
   let nCards = Math.round(est);
   if (nCards < 1) nCards = 1;
-  if (nCards > 10) nCards = 10;
+  // Up to 10 message cards plus an optional FROM header card.
+  if (nCards > 11) nCards = 11;
 
   const { scaleX, scaleY } = computeTransform(p, nCards);
 
@@ -184,10 +187,10 @@ export function decodePixels(p: PixelView): DecodeResult {
 
   // 5. Read sequence numbers, order, decode
   const { cards: ordered, warnings: orderWarnings } = orderCards(cards);
-  const { message, warnings: decodeWarnings } = decodeDeck(ordered);
+  const { message, warnings: decodeWarnings, from } = decodeDeck(ordered);
 
   const warnings = [...orderWarnings, ...decodeWarnings];
-  return { message, warnings };
+  return from ? { message, warnings, from } : { message, warnings };
 }
 
 // ── Card ordering ──────────────────────────────────────────────────────────

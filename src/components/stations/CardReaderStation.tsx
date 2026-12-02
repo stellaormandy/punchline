@@ -58,6 +58,7 @@ export function CardReaderStation() {
   const [state, setState] = useState<DecodeState>({ kind: 'idle' });
   const [revealCount, setRevealCount] = useState(0);
   const [saved, setSaved] = useState(false);
+  const [readFrom, setReadFrom] = useState<string | undefined>(undefined);
   const [dragOver, setDragOver] = useState(false);
   // True when the deck being read came from our own card stack (so saving it
   // again would just make a duplicate).
@@ -89,7 +90,8 @@ export function CardReaderStation() {
       setRevealCount(0);
       setState({ kind: 'decoding' });
       try {
-        const { message, warnings } = await decodeImageFile(blob);
+        const { message, warnings, from } = await decodeImageFile(blob);
+        setReadFrom(from);
         setState({ kind: 'revealing', message, warnings });
         // The deck is now in the computer's memory (and mounted for the tape
         // drive), so it can be written to tape, printed or punched out.
@@ -97,7 +99,9 @@ export function CardReaderStation() {
         const ms = Math.min(6000, Math.max(2400, message.length * REVEAL_STEP_MS));
         room.pulse('reader', 'read', ms);
         room.pulse('cpu', 'busy', ms);
-        room.addLog(`Card reader → CPU memory: read ${message.length} characters`);
+        room.addLog(
+          `Card reader → CPU memory: read ${message.length} characters${from ? ` from ${from}` : ''}`,
+        );
       } catch {
         setState({
           kind: 'error',
@@ -135,9 +139,9 @@ export function CardReaderStation() {
 
   const handleSave = useCallback(() => {
     if (state.kind !== 'done' || saved) return;
-    store.addReceivedDeck(state.message);
+    store.addReceivedDeck(state.message, readFrom);
     setSaved(true);
-  }, [state, saved, store]);
+  }, [state, saved, store, readFrom]);
 
   const message = 'message' in state ? state.message : '';
   const shown =
@@ -222,6 +226,11 @@ export function CardReaderStation() {
       {(state.kind === 'revealing' || state.kind === 'done') && (
         <section className="inset-group reader-readout" aria-live="polite">
           <h3 className="reader-readout__title">Decoded message</h3>
+          {readFrom && (
+            <p className="reader-readout__from" data-testid="reader-from">
+              From the header card: <strong>{readFrom}</strong>
+            </p>
+          )}
           <p className="reader-readout__text">
             {shown || '\u00A0'}
             {state.kind === 'revealing' && !reducedMotion && (

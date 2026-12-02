@@ -6,7 +6,8 @@
  * console lights in the room blink whenever any machine is working.
  */
 
-import { Cpu } from 'lucide-react';
+import { useState } from 'react';
+import { Cpu, Eraser } from 'lucide-react';
 import { useRoomState } from '../RoomStateProvider.js';
 
 /** The largest memory of this kind of 1960s business computer, in characters. */
@@ -16,6 +17,14 @@ const SHOWN = 72;
 export function CpuStation() {
   const room = useRoomState();
   const memory = room.memory ?? '';
+  const [confirming, setConfirming] = useState(false);
+
+  const wipe = () => {
+    room.clearMemory();
+    room.pulse('cpu', 'busy', 600);
+    room.addLog('CPU: memory cleared');
+    setConfirming(false);
+  };
 
   return (
     <div className="machine-station">
@@ -36,6 +45,22 @@ export function CpuStation() {
               {memory.length} of {MAX_MEMORY.toLocaleString()} characters used
               {memory.length > SHOWN ? ` (showing the first ${SHOWN})` : ''}.
             </p>
+            {confirming ? (
+              <div className="cpu-memory__confirm" role="alertdialog" aria-label="Clear memory?">
+                <span>Wipe the computer&rsquo;s memory? Decks and reels are kept.</span>
+                <button type="button" className="btn btn--danger" onClick={wipe}>
+                  Clear
+                </button>
+                <button type="button" className="btn btn--secondary" onClick={() => setConfirming(false)}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button type="button" className="btn btn--secondary cpu-memory__clear" onClick={() => setConfirming(true)}>
+                <Eraser size={16} aria-hidden="true" />
+                Clear memory
+              </button>
+            )}
           </>
         ) : (
           <p className="machine-station__empty">

@@ -23,7 +23,7 @@ import './IntroSplash.css';
 
 /** Timeline (seconds). */
 const REEL_IN = 0.25;
-const ROLL = 1.8;
+const ROLL = 1.2;
 const HOLD = 0.35;
 const FADE = 0.45;
 
@@ -37,6 +37,8 @@ const HUB = '#F8F7F2';
 export interface IntroSplashProps {
   /** Called once the intro has finished (or was skipped / not shown). */
   onDone(): void;
+  /** Called when the intro starts fading into the room (title letters pop then). */
+  onFadeStart?(): void;
 }
 
 interface Box {
@@ -46,10 +48,12 @@ interface Box {
   h: number;
 }
 
-export function IntroSplash({ onDone }: IntroSplashProps) {
+export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
   const reducedMotion = usePrefersReducedMotion();
   const [phase, setPhase] = useState<'roll' | 'fade'>('roll');
   const doneRef = useRef(false);
+  const fadeStartRef = useRef(onFadeStart);
+  fadeStartRef.current = onFadeStart;
   const textRef = useRef<SVGTextElement | null>(null);
 
   const finish = useMemo(
@@ -98,7 +102,10 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
   // Run the timeline.
   useEffect(() => {
     if (reducedMotion) return;
-    const t1 = window.setTimeout(() => setPhase('fade'), (REEL_IN + ROLL + HOLD) * 1000);
+    const t1 = window.setTimeout(() => {
+      setPhase('fade');
+      fadeStartRef.current?.();
+    }, (REEL_IN + ROLL + HOLD) * 1000);
     const t2 = window.setTimeout(finish, (REEL_IN + ROLL + HOLD + FADE) * 1000);
     return () => {
       window.clearTimeout(t1);
@@ -120,9 +127,10 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
   // leaving the tape behind it; the letters appear above the tape as it passes.
   const lineY = word.y + box.h * 0.22;
   const reelR = box.h * 0.42;
-  // The tape runs the full width of the screen: the reel rolls in from off
-  // the left edge and out past the right edge, so no end of the line shows.
-  const tape = { x: frame.x - reelR * 3, w: frame.w + reelR * 6 };
+  // The tape runs a little past each end of the word; its ends fade out
+  // softly so there's no hard end to the line.
+  const padX = box.h * 0.6;
+  const tape = { x: box.x - padX, w: box.w + padX * 2 };
   const reelCy = lineY - reelR;
   const startX = tape.x;
   const endX = tape.x + tape.w;
@@ -148,6 +156,12 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
         height="100%"
       >
         <defs>
+          <linearGradient id="intro-tape-fade" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stopColor={TAPE_LINE} stopOpacity="0" />
+            <stop offset="0.12" stopColor={TAPE_LINE} stopOpacity="1" />
+            <stop offset="0.88" stopColor={TAPE_LINE} stopOpacity="1" />
+            <stop offset="1" stopColor={TAPE_LINE} stopOpacity="0" />
+          </linearGradient>
           <clipPath id="intro-reveal">
             <motion.rect
               x={startX}
@@ -168,17 +182,20 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
             width={tape.w}
             height={TAPE_THICK}
             rx={TAPE_THICK / 2}
-            fill={TAPE_LINE}
+            fill="url(#intro-tape-fade)"
             initial={{ opacity: 1 }}
             animate={{ opacity: phase === 'fade' ? 0 : 1 }}
             transition={{ duration: FADE * 0.6 }}
           />
+          {/* Measured only (invisible): the title pops in, letter by letter,
+              in the room as this intro fades. */}
           <text
             ref={textRef}
             className="room__wordmark"
             x={word.x}
             y={word.y}
             textAnchor="middle"
+            opacity={0}
           >
             punchline
           </text>
@@ -189,16 +206,13 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
           initial={{ x: startX, opacity: 0, scale: 0.6 }}
           animate={{
             x: endX,
-            opacity: phase === 'fade' ? 0 : [0, 1, 1, 0],
+            opacity: phase === 'fade' ? 0 : 1,
             scale: 1,
           }}
           transition={{
             x: roll,
             scale: { duration: REEL_IN, ease: 'easeOut' },
-            opacity:
-              phase === 'fade'
-                ? { duration: 0.1 }
-                : { duration: REEL_IN + ROLL + 0.2, times: [0, 0.15, 0.85, 1] },
+            opacity: { duration: phase === 'fade' ? FADE * 0.6 : REEL_IN },
           }}
         >
           <motion.g

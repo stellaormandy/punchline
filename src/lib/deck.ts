@@ -30,6 +30,16 @@ export interface DeckBuildResult {
 /** Max characters a deck can hold: 10 cards × 72 columns. */
 export const MAX_MESSAGE_LENGTH = 720;
 
+/** Optional sender name, punched on a "FROM:" header card at the front. */
+export const MAX_FROM_LENGTH = 24;
+export const FROM_PREFIX = 'FROM: ';
+
+/** Sanitise a sender name for the header card ('' when none). */
+export function sanitiseFrom(from: string | undefined): string {
+  if (!from) return '';
+  return sanitise(from).text.trim().slice(0, MAX_FROM_LENGTH).trim();
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 /**
@@ -51,9 +61,14 @@ function padSeq(n: number): string {
  *
  * Accepts a pre-sanitised text via `alreadySanitised` to avoid re-sanitising.
  */
-export function buildDeck(message: string, alreadySanitised?: SanitiseResult): Card[] {
+export function buildDeck(
+  message: string,
+  alreadySanitised?: SanitiseResult,
+  from?: string,
+): Card[] {
   const s = alreadySanitised ?? sanitise(message);
   const text = s.text;
+  const sender = sanitiseFrom(from);
 
   if (text.length > MAX_MESSAGE_LENGTH) {
     throw new RangeError(
@@ -66,6 +81,18 @@ export function buildDeck(message: string, alreadySanitised?: SanitiseResult): C
   const nCards = Math.max(1, Math.ceil(text.length / MESSAGE_COLUMNS));
 
   const cards: Card[] = [];
+
+  // Optional header card (sequence 0000): "FROM: NAME". Real decks often began
+  // with a header or job card saying whose deck it was.
+  if (sender) {
+    const header = (FROM_PREFIX + sender).slice(0, MESSAGE_COLUMNS);
+    const columns: ColumnPunches[] = new Array(COLUMNS);
+    for (let c = 0; c < MESSAGE_COLUMNS; c++) columns[c] = encodeChar(header[c] ?? ' ');
+    const seqNum = `PNCH${padSeq(0)}`;
+    for (let c = 0; c < 8; c++) columns[MESSAGE_COLUMNS + c] = encodeChar(seqNum[c]!);
+    cards.push({ columns, seqNum });
+  }
+
   for (let i = 0; i < nCards; i++) {
     const chunk = text.slice(i * MESSAGE_COLUMNS, (i + 1) * MESSAGE_COLUMNS);
 
@@ -109,6 +136,8 @@ export interface DecodeWarning {
 export interface DeckDecodeResult {
   message: string;
   warnings: DecodeWarning[];
+  /** Sender name from a "FROM:" header card, when the deck has one. */
+  from?: string;
 }
 
 export function decodeDeck(cards: readonly Card[]): DeckDecodeResult {
@@ -130,6 +159,13 @@ export function decodeDeck(cards: readonly Card[]): DeckDecodeResult {
     parts.push(cardText);
   }
 
+  // A leading "FROM: NAME" header card names the sender; it isn't part of the message.
+  let from: string | undefined;
+  if (parts.length > 1 && parts[0]!.startsWith(FROM_PREFIX.trim())) {
+    from = parts[0]!.slice(FROM_PREFIX.trim().length).trim() || undefined;
+    parts.shift();
+  }
+
   let message = parts.join('');
   if (parts.length > 0) {
     // Trim trailing blanks on the final card only
@@ -138,7 +174,7 @@ export function decodeDeck(cards: readonly Card[]): DeckDecodeResult {
     message = parts.slice(0, -1).join('') + trimmed;
   }
 
-  return { message, warnings };
+  return from ? { message, warnings, from } : { message, warnings };
 }
 
 // Import placed at the bottom for the above helper to keep encode/decode

@@ -24,6 +24,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { motion } from 'framer-motion';
 import { RestartButton } from './RestartButton.js';
+import { playPunchClick } from '../lib/sound.js';
 import { ArrowLeft, ExternalLink, Landmark, Lightbulb } from 'lucide-react';
 import type { StationId } from '../lib/stations.js';
 import {
@@ -60,6 +61,16 @@ import { useRoomState } from './RoomStateProvider.js';
 import '../styles/room-anim.css';
 
 /** Framer Motion spring for camera moves (when motion is allowed). */
+/** Guided first run: where to go next, and what finishes each stop. */
+export const TOUR_KEY = 'punchline.tour.v1';
+export const TOUR: readonly { id: StationId; hint: string; when: 'focus' | string; below?: boolean }[] = [
+  { id: 'keypunch', hint: 'Start here', when: 'punch' },
+  { id: 'stack', hint: 'Next: your deck', when: 'focus', below: true },
+  { id: 'reader', hint: 'Next: read it', when: 'read' },
+  { id: 'cpu', hint: 'Next: see memory', when: 'focus' },
+  { id: 'printer', hint: 'Next: print it', when: 'print' },
+];
+
 const CAMERA_SPRING = { type: 'spring', stiffness: 120, damping: 22, mass: 0.9 } as const;
 
 /** Below this width the info panel becomes a bottom sheet. */
@@ -116,9 +127,72 @@ function useElementSize<T extends Element>() {
 
 export interface RoomProps {
   scene?: readonly StationLayout[];
+  /** False while the intro covers the room; when it turns true the title's
+   *  letters pop in one by one. Defaults to true (title shown at once). */
+  titleReady?: boolean;
 }
 
-export function Room({ scene = SCENE }: RoomProps) {
+/**
+ * The "punchline" title. When `ready` turns true after the intro, each letter
+ * pops in left to right, like being punched, with a soft click.
+ */
+function Wordmark({ x, y, ready }: { x: number; y: number; ready: boolean }) {
+  const ref = useRef<SVGTextElement | null>(null);
+  const [letters, setLetters] = useState<{ ch: string; x: number }[] | null>(null);
+  const wasReady = useRef(ready);
+  const [popping, setPopping] = useState(false);
+  const WORD = 'punchline';
+
+  // Measure each letter's position so they can animate on their own.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.getStartPositionOfChar !== 'function') return;
+    try {
+      setLetters(Array.from(WORD, (ch, i) => ({ ch, x: el.getStartPositionOfChar(i).x })));
+    } catch {
+      /* keep the plain title */
+    }
+  }, [x, y]);
+
+  useEffect(() => {
+    if (ready && !wasReady.current) {
+      setPopping(true);
+      const timers = Array.from(WORD, (_, i) => window.setTimeout(playPunchClick, 90 + i * 70));
+      return () => timers.forEach((t) => window.clearTimeout(t));
+    }
+    wasReady.current = ready;
+    return undefined;
+  }, [ready]);
+
+  const state = !ready ? ' is-waiting' : popping ? ' is-pop' : '';
+  return (
+    <g aria-hidden="true">
+      <text
+        ref={ref}
+        className="room__wordmark"
+        x={x}
+        y={y}
+        textAnchor="middle"
+        opacity={letters ? 0 : ready ? 1 : 0}
+      >
+        {WORD}
+      </text>
+      {letters?.map((l, i) => (
+        <text
+          key={i}
+          className={`room__wordmark room__wordmark-letter${state}`}
+          x={l.x}
+          y={y}
+          style={{ animationDelay: `${i * 70}ms` }}
+        >
+          {l.ch}
+        </text>
+      ))}
+    </g>
+  );
+}
+
+export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
   const reducedMotion = usePrefersReducedMotion();
   // Focus lives in shared room state so stations can send the user to
   // another machine (e.g. "Feed to card reader").
@@ -226,6 +300,31 @@ export function Room({ scene = SCENE }: RoomProps) {
     [openStation],
   );
 
+  // ── Guided first run ──────────────────────────────────────────────────
+  const [tourStep, setTourStep] = useState<number>(() => {
+    try {
+      const v = Number(globalThis.localStorage?.getItem(TOUR_KEY));
+      return Number.isFinite(v) ? v : 0;
+    } catch {
+      return 0;
+    }
+  });
+  useEffect(() => {
+    const stop = TOUR[tourStep];
+    if (!stop) return;
+    const done =
+      stop.when === 'focus' ? focusedId === stop.id : activity[stop.id] === stop.when;
+    if (!done) return;
+    const next = tourStep + 1;
+    setTourStep(next);
+    try {
+      globalThis.localStorage?.setItem(TOUR_KEY, String(next));
+    } catch {
+      /* ignore */
+    }
+  }, [tourStep, focusedId, activity]);
+  const tourStop = TOUR[tourStep] ?? null;
+
   const transition = reducedMotion ? { duration: 0 } : CAMERA_SPRING;
 
   return (
@@ -279,17 +378,7 @@ export function Room({ scene = SCENE }: RoomProps) {
                 height={hit.h + 32}
                 rx={28}
               />
-              {s.wordmarkPos && (
-                <text
-                  className="room__wordmark"
-                  x={s.wordmarkPos.x}
-                  y={s.wordmarkPos.y}
-                  textAnchor="middle"
-                  aria-hidden="true"
-                >
-                  punchline
-                </text>
-              )}
+              {s.wordmarkPos && <Wordmark x={s.wordmarkPos.x} y={s.wordmarkPos.y} ready={titleReady} />}
               <svg
                 className="room__art"
                 data-role="machine"
@@ -314,20 +403,37 @@ export function Room({ scene = SCENE }: RoomProps) {
           );
         })}
 
-        {/* "Start here" hint above the keypunch, in grey (home view only). */}
-        {(() => {
-          const kp = scene.find((st) => st.id === 'keypunch');
-          if (!kp) return null;
+        {/* Guided first run: a grey hint above the next machine to try, with a
+            soft pulsing outline (home view only). */}
+        {tourStop && (() => {
+          const st = scene.find((x) => x.id === tourStop.id);
+          if (!st) return null;
+          const o = st.occupied;
+          const topY = tourStop.below
+            ? st.labelPos.y
+            : st.wordmarkPos
+              ? st.wordmarkPos.y - 62
+              : st.content.y - 14;
           return (
-            <text
-              className="room__start"
-              data-testid="start-here"
-              x={kp.content.x + kp.content.w / 2}
-              y={kp.content.y - 14}
-              textAnchor="middle"
-            >
-              Start here
-            </text>
+            <g className="room__tour" data-testid="tour-hint" data-step={tourStop.id}>
+              <rect
+                className="room__tour-ring"
+                x={o.x - 18}
+                y={(st.wordmarkPos ? st.content.y : o.y) - 18}
+                width={o.w + 36}
+                height={(st.wordmarkPos ? st.content.y + st.content.h - st.content.y : st.content.h) + 36}
+                rx={26}
+              />
+              <text
+                className="room__start"
+                data-testid="start-here"
+                x={st.content.x + st.content.w / 2}
+                y={topY}
+                textAnchor="middle"
+              >
+                {tourStop.hint}
+              </text>
+            </g>
           );
         })()}
 
@@ -440,6 +546,45 @@ function CalloutLayer({
 }) {
   return (
     <g className="room__callouts">
+      {/* Subtext first, so its thin line sits BEHIND the label boxes. */}
+      {detail && (
+        <motion.g
+          key={`detail-${detail.label}`}
+          className="room__detail"
+          data-testid="callout-detail"
+          data-callout={detail.label}
+          role="note"
+          aria-label={`${detail.label}: ${detail.lines.join(' ')}`}
+          initial={reducedMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.2 }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Thin arrow from the label to the detail box. */}
+          <line
+            className="room__detail-arrow"
+            x1={detail.from.x}
+            y1={detail.from.y}
+            x2={detail.to.x}
+            y2={detail.to.y}
+          />
+          <rect
+            className="room__detail-box"
+            x={detail.box.x}
+            y={detail.box.y}
+            width={detail.box.w}
+            height={detail.box.h}
+            rx={7}
+          />
+          <text className="room__detail-text" x={detail.box.x + 7} y={detail.box.y + 7} aria-hidden="true">
+            {detail.lines.map((line, i) => (
+              <tspan key={i} x={detail.box.x + 7} dy={i === 0 ? 9 : DETAIL_LINE_H}>
+                {line}
+              </tspan>
+            ))}
+          </text>
+        </motion.g>
+      )}
       {callouts.map((c, i) => {
         const open = openLabel === c.label;
         const textX = c.box.x + (c.box.w - CALLOUT_MARKER_W) / 2;
@@ -505,44 +650,6 @@ function CalloutLayer({
         );
       })}
 
-      {detail && (
-        <motion.g
-          key={`detail-${detail.label}`}
-          className="room__detail"
-          data-testid="callout-detail"
-          data-callout={detail.label}
-          role="note"
-          aria-label={`${detail.label}: ${detail.lines.join(' ')}`}
-          initial={reducedMotion ? false : { opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={reducedMotion ? { duration: 0 } : { duration: 0.2 }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {/* Thin arrow from the label to the detail box. */}
-          <line
-            className="room__detail-arrow"
-            x1={detail.from.x}
-            y1={detail.from.y}
-            x2={detail.to.x}
-            y2={detail.to.y}
-          />
-          <rect
-            className="room__detail-box"
-            x={detail.box.x}
-            y={detail.box.y}
-            width={detail.box.w}
-            height={detail.box.h}
-            rx={7}
-          />
-          <text className="room__detail-text" x={detail.box.x + 7} y={detail.box.y + 7} aria-hidden="true">
-            {detail.lines.map((line, i) => (
-              <tspan key={i} x={detail.box.x + 7} dy={i === 0 ? 9 : DETAIL_LINE_H}>
-                {line}
-              </tspan>
-            ))}
-          </text>
-        </motion.g>
-      )}
     </g>
   );
 }
