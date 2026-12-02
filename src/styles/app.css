@@ -2574,7 +2574,8 @@ html[data-theme='night'] .room__watermark {
 }
 
 html[data-theme='night'] .intro-splash__tape {
-  fill: #e5e5ea;
+  fill: #2a2b35;
+  stroke: #3a3b47;
 }
 
 /* Keypunch chads: paper bits knocked out of each hole, falling away. */
@@ -2619,4 +2620,40 @@ html[data-theme='night'] .intro-splash__tape {
   height: 1px;
   overflow: hidden;
   clip: rect(0 0 0 0);
+}
+
+/* ── Wake-up after the intro: machines appear along the data path ──── */
+.room[data-wake='asleep'] .room__art,
+.room[data-wake='asleep'] .room__flow,
+.room[data-wake='asleep'] .room__tour {
+  opacity: 0;
+}
+
+.room[data-wake='waking'] .room__art {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+  animation: station-wake 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: var(--wake-delay, 0ms);
+}
+
+.room[data-wake='waking'] .room__flow,
+.room[data-wake='waking'] .room__tour {
+  animation: wake-fade 0.6s ease both;
+  animation-delay: 0.9s;
+}
+
+@keyframes station-wake {
+  0% { opacity: 0; transform: translateY(10px) scale(0.94); }
+  100% { opacity: 1; transform: none; }
+}
+
+@keyframes wake-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room[data-wake='waking'] .room__art,
+  .room[data-wake='waking'] .room__flow,
+  .room[data-wake='waking'] .room__tour { animation: none; }
 }
