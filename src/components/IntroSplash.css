@@ -1,4 +1,4 @@
-/* IntroSplash.css — the opening tape animation overlay. */
+/* IntroSplash.css — the opening intro animation overlay. */
 .intro-splash {
   position: fixed;
   inset: 0;
@@ -15,11 +15,7 @@
   height: 100%;
 }
 
-/* The splash word reuses .room__wordmark so it matches the room's title. */
-.intro-splash .room__wordmark {
-  font-family: inherit;
-  font-size: 52px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  fill: #1c1c1e;
-}
+/* The title reuses .room__wordmark and .room__label (defined in app.css) with
+   no overrides, so it matches the room's title and machine labels exactly in
+   font, size, weight and colour, and lines up pixel-for-pixel with the room
+   underneath once the overlay fades. */

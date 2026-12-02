@@ -20,7 +20,7 @@ import { IntroSplash } from './components/IntroSplash.js';
 import { SharedDeckLanding } from './components/SharedDeckLanding.js';
 
 export function App() {
-  // The opening tape animation plays over the room once per page load.
+  // The opening intro animation plays over the room once per page load.
   const [showIntro, setShowIntro] = useState(true);
 
   return (
