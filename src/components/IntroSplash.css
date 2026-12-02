@@ -1,0 +1,25 @@
+/* IntroSplash.css — the opening tape animation overlay. */
+.intro-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  cursor: pointer;
+  /* Same white dot-grid as the room (from .room-scope) so the fade is seamless. */
+}
+
+.intro-splash__scene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The splash word reuses .room__wordmark so it matches the room's title. */
+.intro-splash .room__wordmark {
+  font-family: inherit;
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  fill: #1c1c1e;
+}
