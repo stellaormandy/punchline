@@ -453,7 +453,7 @@ function CalloutLayer({
               y={c.box.y}
               width={c.box.w}
               height={c.box.h}
-              rx={8}
+              rx={6}
             />
             <text
               className="room__callout-text"
@@ -497,11 +497,11 @@ function CalloutLayer({
             y={detail.box.y}
             width={detail.box.w}
             height={detail.box.h}
-            rx={10}
+            rx={7}
           />
-          <text className="room__detail-text" x={detail.box.x + 10} y={detail.box.y + 10} aria-hidden="true">
+          <text className="room__detail-text" x={detail.box.x + 7} y={detail.box.y + 7} aria-hidden="true">
             {detail.lines.map((line, i) => (
-              <tspan key={i} x={detail.box.x + 10} dy={i === 0 ? 13 : DETAIL_LINE_H}>
+              <tspan key={i} x={detail.box.x + 7} dy={i === 0 ? 9 : DETAIL_LINE_H}>
                 {line}
               </tspan>
             ))}

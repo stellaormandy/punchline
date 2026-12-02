@@ -779,3 +779,11 @@ This replaces the earlier foreignObject tiles and the transform-based zoom, whic
 - **Pure helpers (`src/lib/machines.ts`)**: `pocketForChar` (which of the 13 pockets a column goes to), `printLines` (printer line wrapping), `tapeInches` (tape length at 556 characters per inch). Property-tested in `tests/machines.test.ts`; reel rules in `tests/RoomStateProvider.test.tsx`.
 - **Card sizing in panels** uses `useFitCardScale` (fits the panel width, not the window), fixing cards overflowing in the Keypunch and Card stack panels; the stack's "behind" plates are card-sized and sit under the top card.
 - **Intro**: the reel now rolls along a thin black tape line on the "floor" under the title.
+
+## Implementation update: card stack as the hub (Dec 1)
+
+- The Card stack sits between the Keypunch and the Sorter, with Card output directly above it.
+- Arrows: keypunch → stack, cpu → card output → stack, stack ⇄ sorter (sort, then gather the pockets back into a deck), stack ⇢ reader (dotted: carried by hand), cpu ⇄ reader, cpu → printer, cpu ⇄ tape ⇄ tape storage.
+- Machine names are hidden until a machine is opened; hovering shows the name in light grey.
+- Focus framing never zooms in past 560 × 440 world px, so small machines and their labels aren't blown up.
+- Callout labels avoid every machine and arrow, preferring short, straight leaders.

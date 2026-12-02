@@ -282,7 +282,7 @@ export interface ViewBox {
  * on the CPU. Zoomed in like the original sketch, so the outer machines (card
  * stack, tape storage) sit partly in frame and invite exploring.
  */
-export const HOME_REGION: ViewBox = { x: 409, y: 160, w: 1060, h: 800 };
+export const HOME_REGION: ViewBox = { x: 419, y: 190, w: 1040, h: 690 };
 
 /**
  * Compute a viewBox with the SAME aspect ratio as the screen (so nothing is
@@ -313,8 +313,16 @@ export function focusRegion(id: StationId, scene = SCENE): ViewBox {
   const o = sceneFor(id, scene).occupied;
   const padX = Math.max(o.w * 0.18, 40);
   const padY = Math.max(o.h * 0.18, 40);
-  return { x: o.x - padX, y: o.y - padY, w: o.w + padX * 2, h: o.h + padY * 2 };
+  // Never zoom in further than this much world, so small machines (and their
+  // labels) don't get blown up.
+  const w = Math.max(o.w + padX * 2, FOCUS_MIN_W);
+  const h = Math.max(o.h + padY * 2, FOCUS_MIN_H);
+  return { x: o.x + o.w / 2 - w / 2, y: o.y + o.h / 2 - h / 2, w, h };
 }
+
+/** Smallest world area a focused machine is framed in. */
+export const FOCUS_MIN_W = 560;
+export const FOCUS_MIN_H = 440;
 
 export function viewBoxString(v: ViewBox): string {
   const f = (n: number) => Math.round(n * 100) / 100;
@@ -346,13 +354,13 @@ export interface CalloutGeometry {
 }
 
 /** Label box sizing (world px). Width grows with the label's length. */
-const CALLOUT_CHAR_W = 8.2;
-const CALLOUT_PAD_X = 12;
-const CALLOUT_BOX_H = 26;
+const CALLOUT_CHAR_W = 5.5;
+const CALLOUT_PAD_X = 8;
+const CALLOUT_BOX_H = 18;
 /** Length of the leader line between the machine and the label box. */
-const CALLOUT_LEADER = 34;
+const CALLOUT_LEADER = 26;
 /** Keep boxes this far apart and this far from the machine (world px). */
-const CALLOUT_CLEAR = 10;
+const CALLOUT_CLEAR = 8;
 
 /** Extra room in each label box for an expand marker (none: labels are plain). */
 export const CALLOUT_MARKER_W = 0;
@@ -426,14 +434,19 @@ function placeCallout(
   };
 
   const tryAll = (blockers: readonly TileRect[]) => {
-    for (const nudge of [0, 20, -20, 40, -40]) {
-      let dist = CALLOUT_LEADER;
-      // Push the box further out (a few steps) until it clears every blocker.
-      for (let i = 0; i < 8; i++) {
-        const candidate = build(dist, nudge);
-        if (!blockers.some((b) => rectsOverlap(candidate.box, b))) return candidate;
-        dist += h + CALLOUT_CLEAR;
+    // Try nearby spots first: each step further out costs about as much as
+    // sliding ~17 px sideways, so labels stay close and leaders stay straight.
+    const step = h + CALLOUT_CLEAR;
+    const candidates: { dist: number; nudge: number; cost: number }[] = [];
+    for (let i = 0; i < 8; i++) {
+      for (const nudge of [0, 20, -20, 40, -40, 60, -60, 80, -80]) {
+        candidates.push({ dist: CALLOUT_LEADER + i * step, nudge, cost: i * step + Math.abs(nudge) * 1.5 });
       }
+    }
+    candidates.sort((a, b) => a.cost - b.cost);
+    for (const { dist, nudge } of candidates) {
+      const candidate = build(dist, nudge);
+      if (!blockers.some((b) => rectsOverlap(candidate.box, b))) return candidate;
     }
     return null;
   };
@@ -452,8 +465,12 @@ function placeCallout(
 export function layoutCallouts(
   layout: StationLayout,
   specs: readonly CalloutSpec[],
-  /** Extra things label boxes must not sit on (defaults to the flow arrows). */
-  avoid: readonly TileRect[] = arrowRects(),
+  /** Extra things label boxes must not sit on (defaults to the flow arrows
+   * and every other machine). */
+  avoid: readonly TileRect[] = [
+    ...arrowRects(),
+    ...SCENE.filter((st) => st.id !== layout.id).map((st) => st.occupied),
+  ],
 ): CalloutGeometry[] {
   // Avoid everything the station visibly occupies (art + label + wordmark),
   // so label boxes never sit on top of the station's name.
@@ -497,12 +514,12 @@ export function focusRegionWithCallouts(
 // ── Callout details (the "more info" layer) ─────────────────────────────────
 
 /** Detail box sizing (world px). */
-export const DETAIL_W = 210;
-const DETAIL_PAD = 10;
-export const DETAIL_LINE_H = 18;
-const DETAIL_CHAR_W = 6.9;
+export const DETAIL_W = 150;
+const DETAIL_PAD = 7;
+export const DETAIL_LINE_H = 12;
+const DETAIL_CHAR_W = 4.6;
 /** Gap between a label box and its subtext box (the thin line's length). */
-const DETAIL_GAP = 22;
+const DETAIL_GAP = 16;
 
 export interface CalloutDetailGeometry {
   label: string;
@@ -616,7 +633,7 @@ export function placeCalloutDetail(
   ];
   for (const clear of passes) {
     // Prefer the full width; narrow the box (more lines) if there is no room.
-    for (const w of [DETAIL_W, 170, 140]) {
+    for (const w of [DETAIL_W, 125, 105]) {
       const { lines, h } = sizeFor(w);
       for (const side of order) {
         for (const n of nudges) {

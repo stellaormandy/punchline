@@ -129,12 +129,12 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'tape',
       label: 'Tape drive',
-      rect: { fx: 0.16, fy: 0.28, fw: 0.23, fh: 0.48 },
+      rect: { fx: 0.16, fy: 0.15, fw: 0.23, fh: 0.48 },
     },
     {
       id: 'tapeStorage',
       label: 'Tape storage',
-      rect: { fx: 0.15, fy: 0.8, fw: 0.24, fh: 0.17 },
+      rect: { fx: 0.15, fy: 0.67, fw: 0.24, fh: 0.17 },
     },
     {
       id: 'printer',
@@ -149,17 +149,17 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'cardOutput',
       label: 'Card output',
-      rect: { fx: 0.64, fy: 0.16, fw: 0.12, fh: 0.15 },
+      rect: { fx: 0.625, fy: 0.485, fw: 0.06, fh: 0.13 },
     },
     {
       id: 'stack',
       label: 'Card stack',
-      rect: { fx: 0.8, fy: 0.07, fw: 0.12, fh: 0.29 },
+      rect: { fx: 0.592, fy: 0.62, fw: 0.11, fh: 0.24 },
     },
     {
       id: 'reader',
       label: 'Card reader',
-      rect: { fx: 0.66, fy: 0.38, fw: 0.22, fh: 0.15 },
+      rect: { fx: 0.69, fy: 0.38, fw: 0.2, fh: 0.15 },
     },
     {
       id: 'keypunch',
@@ -169,7 +169,7 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'sorter',
       label: 'Sorter',
-      rect: { fx: 0.66, fy: 0.56, fw: 0.22, fh: 0.21 },
+      rect: { fx: 0.72, fy: 0.6, fw: 0.2, fh: 0.21 },
     },
   ] as const
 ).map((s) => {
@@ -249,11 +249,11 @@ export const FLOW_ARROWS: readonly FlowArrow[] = [
   { from: 'tape', to: 'tapeStorage', bidirectional: true, dotted: false },
   { from: 'cpu', to: 'printer', bidirectional: false, dotted: false },
   { from: 'cpu', to: 'reader', bidirectional: true, dotted: false },
-  { from: 'reader', to: 'cardOutput', bidirectional: false, dotted: false },
+  { from: 'cpu', to: 'cardOutput', bidirectional: false, dotted: false },
   { from: 'cardOutput', to: 'stack', bidirectional: false, dotted: false },
   { from: 'stack', to: 'reader', bidirectional: false, dotted: true },
-  { from: 'keypunch', to: 'sorter', bidirectional: false, dotted: false },
-  { from: 'sorter', to: 'reader', bidirectional: true, dotted: false },
+  { from: 'keypunch', to: 'stack', bidirectional: false, dotted: false },
+  { from: 'stack', to: 'sorter', bidirectional: true, dotted: false },
 ];
 
 /**

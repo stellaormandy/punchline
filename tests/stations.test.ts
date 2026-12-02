@@ -103,12 +103,12 @@ describe('fractional layout: derived rects match the design constants', () => {
     expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
   };
 
-  it('layoutExtent equals { minX: 276, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }', () => {
+  it('layoutExtent equals { minX: 276, maxX: 1692.8, minY: 34.8, maxY: 1020.8 }', () => {
     const extent = layoutExtent(STATIONS);
     closeTo(extent.minX, 276);
     closeTo(extent.maxX, 1692.8);
     closeTo(extent.minY, 34.8);
-    closeTo(extent.maxY, 1125.2);
+    closeTo(extent.maxY, 1020.8);
   });
 
   it('exposes CPU_POS as the CPU tile center', () => {
@@ -135,22 +135,22 @@ describe('fractional layout: derived rects match the design constants', () => {
     // tape: fx .16, fy .28, fw .23, fh .48 → x/y/w/h = fraction × Room size.
     const tape = tileById('tape');
     closeTo(tape.x, 0.16 * ROOM_W); // 294.4
-    closeTo(tape.y, 0.28 * ROOM_H); // 324.8
+    closeTo(tape.y, 0.15 * ROOM_H); // 174
     closeTo(tape.w, 0.23 * ROOM_W); // 423.2
     closeTo(tape.h, 0.48 * ROOM_H); // 556.8
 
-    // stack: fx .8, fy .07, fw .12, fh .29.
+    // stack: fx .592, fy .62, fw .11, fh .24 (between the keypunch and sorter).
     const stack = tileById('stack');
-    closeTo(stack.x, 0.8 * ROOM_W); // 1472
-    closeTo(stack.y, 0.07 * ROOM_H); // 81.2
-    closeTo(stack.w, 0.12 * ROOM_W); // 220.8
-    closeTo(stack.h, 0.29 * ROOM_H); // 336.4
+    closeTo(stack.x, 0.592 * ROOM_W); // 1089.3
+    closeTo(stack.y, 0.62 * ROOM_H); // 719.2
+    closeTo(stack.w, 0.11 * ROOM_W); // 202.4
+    closeTo(stack.h, 0.24 * ROOM_H); // 278.4
 
-    // sorter: fx .66, fy .56, fw .22, fh .21.
+    // sorter: fx .72, fy .6, fw .2, fh .21.
     const sorter = tileById('sorter');
-    closeTo(sorter.x, 0.66 * ROOM_W); // 1214.4
-    closeTo(sorter.y, 0.56 * ROOM_H); // 649.6
-    closeTo(sorter.w, 0.22 * ROOM_W); // 404.8
+    closeTo(sorter.x, 0.72 * ROOM_W); // 1324.8
+    closeTo(sorter.y, 0.6 * ROOM_H); // 696
+    closeTo(sorter.w, 0.2 * ROOM_W); // 368
     closeTo(sorter.h, 0.21 * ROOM_H); // 243.6
   });
 });
@@ -184,12 +184,12 @@ describe('data-flow arrow graph: FLOW_ARROWS references real stations', () => {
     }
   });
 
-  it('reports every arrow touching the reader (cpu, cardOutput, stack, sorter)', () => {
+  it('reports every arrow touching the reader (cpu, stack)', () => {
     const touching = arrowsForStation('reader');
     const partners = new Set<StationId>();
     for (const a of touching) {
       partners.add(a.from === 'reader' ? a.to : a.from);
     }
-    expect(partners).toEqual(new Set<StationId>(['cpu', 'cardOutput', 'stack', 'sorter']));
+    expect(partners).toEqual(new Set<StationId>(['cpu', 'stack']));
   });
 });

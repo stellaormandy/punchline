@@ -1279,6 +1279,13 @@
   opacity: 1;
 }
 
+/* Hovering (or tabbing to) a machine shows its name in light grey. */
+.room__station:not(.is-focused):hover .room__label,
+.room__station:not(.is-focused):focus-visible .room__label {
+  opacity: 1;
+  fill: #a1a1a6;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .room__label { transition: none; }
 }
@@ -1292,7 +1299,7 @@
 .room__wordmark {
   font-family: inherit;
   font-size: 52px;
-  font-weight: 600;
+  font-weight: 800;
   letter-spacing: -0.03em;
   fill: #1c1c1e;
   pointer-events: none;
@@ -1412,7 +1419,7 @@
 
 .room__callout-text {
   font-family: inherit;
-  font-size: 15px;
+  font-size: 10px;
   font-weight: 600;
   fill: #1c1c1e;
 }
@@ -1470,7 +1477,7 @@
 
 .room__detail-text {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 8.5px;
   font-weight: 400;
   fill: #3c3c43;
 }
