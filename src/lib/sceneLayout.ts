@@ -771,6 +771,8 @@ export function placeCalloutDetail(
   within?: TileRect,
   /** Best avoided (other labels, arrows); relaxed if there is no room. */
   soft: readonly TileRect[] = [],
+  /** The focused machine (and its name): never covered, even as a last resort. */
+  own: readonly TileRect[] = [],
 ): CalloutDetailGeometry {
   const lb = callout.box;
   const lcx = lb.x + lb.w / 2;
@@ -826,7 +828,7 @@ export function placeCalloutDetail(
   const inside = (r: TileRect) =>
     !within ||
     (r.x >= within.x && r.y >= within.y && r.x + r.w <= within.x + within.w && r.y + r.h <= within.y + within.h);
-  const nudges = [0, 24, -24, 48, -48, 72, -72, 96, -96, 130, -130, 170, -170, 220, -220, 280, -280];
+  const nudges = [0, 24, -24, 48, -48, 72, -72, 96, -96, 130, -130, 170, -170, 220, -220, 280, -280, 340, -340, 400, -400];
   // Passes from strictest to loosest: avoid machines + labels/arrows inside
   // the visible area; then machines only inside the visible area; then
   // machines + labels anywhere. Machines are never covered.
@@ -835,12 +837,16 @@ export function placeCalloutDetail(
   const passes: ((c: { box: TileRect; from: Point; to: Point }) => boolean)[] = [
     (c) => inside(c.box) && lineClear(c) && ![...blockers, ...soft].some((b) => rectsOverlap(c.box, b, 8)),
     (c) => inside(c.box) && lineClear(c) && !blockers.some((b) => rectsOverlap(c.box, b, 8)),
-    (c) => lineClear(c) && ![...blockers, ...soft].some((b) => rectsOverlap(c.box, b, 8)),
     (c) => inside(c.box) && !blockers.some((b) => rectsOverlap(c.box, b, 8)),
+    // Small screens: stay on screen and off the focused machine, even if that
+    // means overlapping a neighbouring machine.
+    (c) => inside(c.box) && !own.some((b) => rectsOverlap(c.box, b, 4)),
+    // Only when there's no visible-area limit: anywhere clear.
+    ...(within ? [] : [(c: { box: TileRect; from: Point; to: Point }) => lineClear(c) && ![...blockers, ...soft].some((b) => rectsOverlap(c.box, b, 8))]),
   ];
   for (const clear of passes) {
     // Prefer the full width; narrow the box (more lines) if there is no room.
-    for (const w of [DETAIL_W, 125, 105].map((x) => x * TEXT_K)) {
+    for (const w of [DETAIL_W, 125, 105, 90].map((x) => x * TEXT_K)) {
       const { lines, h } = sizeFor(w);
       for (const side of order) {
         for (const n of nudges) {
@@ -851,7 +857,17 @@ export function placeCalloutDetail(
     }
   }
   const { lines, h } = sizeFor(DETAIL_W * TEXT_K);
-  return { label: callout.label, lines, ...place(order[0]!, 0, DETAIL_W * TEXT_K, h) };
+  const last = place(order[0]!, 0, DETAIL_W * TEXT_K, h);
+  if (within) {
+    // Never leave the screen: slide the box inside the visible area.
+    last.box.x = clamp(last.box.x, within.x, within.x + within.w - last.box.w);
+    last.box.y = clamp(last.box.y, within.y, within.y + within.h - last.box.h);
+    last.to = {
+      x: clamp(last.from.x, last.box.x + 8, last.box.x + last.box.w - 8),
+      y: clamp(last.from.y, last.box.y + 8, last.box.y + last.box.h - 8),
+    };
+  }
+  return { label: callout.label, lines, ...last };
 }
 
 /** Grow a framing region so it also contains `extra` rects (with padding). */

@@ -2452,3 +2452,32 @@
 .room--mobile .room__detail-text {
   font-size: 14.5px;
 }
+
+/* Phones: an open label's extra text sits at the top of the bottom sheet. */
+.room__panel-subtext {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f2f2f5;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: #3a3a3c;
+}
+
+.room__panel-subtext p {
+  margin: 0;
+  flex: 1;
+}
+
+.room__panel-subtext button {
+  flex: none;
+  border: none;
+  background: none;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: #8e8e93;
+  cursor: pointer;
+}

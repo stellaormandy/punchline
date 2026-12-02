@@ -331,8 +331,15 @@ export function Room({ scene, titleReady = true }: RoomProps) {
 
   // The open callout's subtext box: placed in the visible area so the camera
   // never has to move, covering no machine and no other label.
+  // Phones: bring the label's text (top of the panel) into view.
+  useEffect(() => {
+    if (!isMobile || !openCallout) return;
+    document.querySelector('.room__panel')?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [isMobile, openCallout]);
+
   const detail = useMemo<CalloutDetailGeometry | null>(() => {
-    if (!openCallout || !focusedContent) return null;
+    // Phones show the label's text at the top of the info panel instead.
+    if (!openCallout || !focusedContent || isMobile) return null;
     const c = callouts.find((x) => x.label === openCallout);
     const spec = focusedContent.callouts.find((x) => x.label === openCallout);
     if (!c || !spec) return null;
@@ -343,8 +350,9 @@ export function Room({ scene, titleReady = true }: RoomProps) {
     ];
     const pad = 12;
     const area = { x: visible.x + pad, y: visible.y + pad, w: visible.w - pad * 2, h: visible.h - pad * 2 };
-    return withTextScale(textK, () => placeCalloutDetail(c, spec.text, machines, area, soft));
-  }, [openCallout, focusedContent, callouts, activeScene, activeArrowGraph, visible, textK]);
+    const own = focused ? [focused.occupied, nameRect(focused)] : [];
+    return withTextScale(textK, () => placeCalloutDetail(c, spec.text, machines, area, soft, own));
+  }, [openCallout, focusedContent, callouts, activeScene, activeArrowGraph, visible, textK, isMobile]);
 
   const openStation = useCallback((id: StationId) => setFocusedId(id), [setFocusedId]);
   const goHome = useCallback(() => setFocusedId(null), [setFocusedId]);
@@ -582,6 +590,18 @@ export function Room({ scene, titleReady = true }: RoomProps) {
           transition={reducedMotion ? { duration: 0 } : { duration: 0.25 }}
         >
           <section className="room__panel-inner" role="region" aria-label={focused.label}>
+            {/* Phones: the open label's extra text, at the top of the panel. */}
+            {isMobile && openCallout && (
+              <div className="room__panel-subtext" data-testid="panel-subtext" role="status">
+                <p>
+                  <strong>{openCallout}:</strong>{' '}
+                  {focusedContent.callouts.find((c) => c.label === openCallout)?.text}
+                </p>
+                <button type="button" aria-label="Close" onClick={() => setOpenCallout(null)}>
+                  ×
+                </button>
+              </div>
+            )}
             <button
               type="button"
               className="visually-hidden"
