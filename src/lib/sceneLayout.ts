@@ -278,11 +278,18 @@ export interface ViewBox {
 }
 
 /**
- * The Home_View frame: the region of the Room the home camera shows, centered
- * on the CPU. Zoomed in like the original sketch, so the outer machines (card
- * stack, tape storage) sit partly in frame and invite exploring.
+ * Home_View region: the whole room, every machine and its name fully on
+ * screen, with a margin around the edge.
  */
-export const HOME_REGION: ViewBox = { x: 419, y: 190, w: 1040, h: 690 };
+export const HOME_MARGIN = 50;
+export const HOME_REGION: ViewBox = (() => {
+  const xs = SCENE.map((st) => st.occupied);
+  const x0 = Math.min(...xs.map((r) => r.x)) - HOME_MARGIN;
+  const y0 = Math.min(...xs.map((r) => r.y)) - HOME_MARGIN;
+  const x1 = Math.max(...xs.map((r) => r.x + r.w)) + HOME_MARGIN;
+  const y1 = Math.max(...xs.map((r) => r.y + r.h)) + HOME_MARGIN;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+})();
 
 /**
  * Compute a viewBox with the SAME aspect ratio as the screen (so nothing is
