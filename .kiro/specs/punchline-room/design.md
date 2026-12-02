@@ -787,3 +787,9 @@ This replaces the earlier foreignObject tiles and the transform-based zoom, whic
 - Machine names are hidden until a machine is opened; hovering shows the name in light grey.
 - Focus framing never zooms in past 560 × 440 world px, so small machines and their labels aren't blown up.
 - Callout labels avoid every machine and arrow, preferring short, straight leaders.
+
+## Implementation update: 3 × 3 grid (Dec 1, evening)
+
+- Layout (left → right, top → bottom): Tape storage, Printer, Card reader / Tape drive, CPU, Card output / Keypunch, Card stack, Sorter.
+- The start view frames the whole room and is always centred horizontally on the CPU, so the "punchline" title sits in the middle of the page.
+- Three arrows use fixed route shapes (`FlowArrow.route`): cpu ⇄ reader goes right then up into the reader; card output → stack goes down then across into the stack's top; the dotted stack ⇢ reader runs under the bottom row and up the outside right edge.

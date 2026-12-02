@@ -103,12 +103,12 @@ describe('fractional layout: derived rects match the design constants', () => {
     expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
   };
 
-  it('layoutExtent equals { minX: 372.6, maxX: 1750.8, minY: 34.8, maxY: 1020.8 }', () => {
+  it('layoutExtent equals { minX: 294.4, maxX: 1619.2, minY: 34.8, maxY: 1078.8 }', () => {
     const extent = layoutExtent(STATIONS);
-    closeTo(extent.minX, 372.6);
-    closeTo(extent.maxX, 1750.8);
+    closeTo(extent.minX, 294.4);
+    closeTo(extent.maxX, 1619.2);
     closeTo(extent.minY, 34.8);
-    closeTo(extent.maxY, 1020.8);
+    closeTo(extent.maxY, 1078.8);
   });
 
   it('exposes CPU_POS as the CPU tile center', () => {
@@ -132,26 +132,26 @@ describe('fractional layout: derived rects match the design constants', () => {
       return s!.tile;
     };
 
-    // tape: fx .2055, fy .15, fw .19, fh .48 → x/y/w/h = fraction × Room size.
+    // 3 × 3 grid: tape (left column, middle row).
     const tape = tileById('tape');
-    closeTo(tape.x, 0.2055 * ROOM_W); // 378.1
-    closeTo(tape.y, 0.15 * ROOM_H); // 174
-    closeTo(tape.w, 0.19 * ROOM_W); // 349.6
-    closeTo(tape.h, 0.48 * ROOM_H); // 556.8
+    closeTo(tape.x, 0.16 * ROOM_W);
+    closeTo(tape.y, 0.26 * ROOM_H);
+    closeTo(tape.w, 0.2 * ROOM_W);
+    closeTo(tape.h, 0.35 * ROOM_H);
 
-    // stack: fx .617, fy .62, fw .11, fh .24 (between the keypunch and sorter).
+    // stack: centre column, bottom row.
     const stack = tileById('stack');
-    closeTo(stack.x, 0.617 * ROOM_W); // 1135.3
-    closeTo(stack.y, 0.62 * ROOM_H); // 719.2
-    closeTo(stack.w, 0.11 * ROOM_W); // 202.4
-    closeTo(stack.h, 0.24 * ROOM_H); // 278.4
+    closeTo(stack.x, 0.455 * ROOM_W);
+    closeTo(stack.y, 0.63 * ROOM_H);
+    closeTo(stack.w, 0.11 * ROOM_W);
+    closeTo(stack.h, 0.24 * ROOM_H);
 
-    // sorter: fx .7515, fy .6, fw .2, fh .21.
+    // sorter: right column, bottom row.
     const sorter = tileById('sorter');
-    closeTo(sorter.x, 0.7515 * ROOM_W); // 1382.8
-    closeTo(sorter.y, 0.6 * ROOM_H); // 696
-    closeTo(sorter.w, 0.2 * ROOM_W); // 368
-    closeTo(sorter.h, 0.21 * ROOM_H); // 243.6
+    closeTo(sorter.x, 0.66 * ROOM_W);
+    closeTo(sorter.y, 0.62 * ROOM_H);
+    closeTo(sorter.w, 0.22 * ROOM_W);
+    closeTo(sorter.h, 0.24 * ROOM_H);
   });
 });
 

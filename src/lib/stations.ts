@@ -129,12 +129,12 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'tape',
       label: 'Tape drive',
-      rect: { fx: 0.2055, fy: 0.15, fw: 0.19, fh: 0.48 },
+      rect: { fx: 0.16, fy: 0.26, fw: 0.2, fh: 0.35 },
     },
     {
       id: 'tapeStorage',
       label: 'Tape storage',
-      rect: { fx: 0.2025, fy: 0.67, fw: 0.195, fh: 0.17 },
+      rect: { fx: 0.18, fy: 0.07, fw: 0.16, fh: 0.17 },
     },
     {
       id: 'printer',
@@ -149,27 +149,27 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'cardOutput',
       label: 'Card output',
-      rect: { fx: 0.644, fy: 0.485, fw: 0.06, fh: 0.13 },
+      rect: { fx: 0.735, fy: 0.39, fw: 0.07, fh: 0.15 },
     },
     {
       id: 'stack',
       label: 'Card stack',
-      rect: { fx: 0.617, fy: 0.62, fw: 0.11, fh: 0.24 },
+      rect: { fx: 0.455, fy: 0.63, fw: 0.11, fh: 0.24 },
     },
     {
       id: 'reader',
       label: 'Card reader',
-      rect: { fx: 0.7514, fy: 0.38, fw: 0.2, fh: 0.15 },
+      rect: { fx: 0.66, fy: 0.04, fw: 0.22, fh: 0.29 },
     },
     {
       id: 'keypunch',
       label: 'Keypunch',
-      rect: { fx: 0.4, fy: 0.58, fw: 0.19, fh: 0.3 },
+      rect: { fx: 0.165, fy: 0.63, fw: 0.19, fh: 0.3 },
     },
     {
       id: 'sorter',
       label: 'Sorter',
-      rect: { fx: 0.7515, fy: 0.6, fw: 0.2, fh: 0.21 },
+      rect: { fx: 0.66, fy: 0.62, fw: 0.22, fh: 0.24 },
     },
   ] as const
 ).map((s) => {
@@ -236,6 +236,13 @@ export interface FlowArrow {
   bidirectional: boolean;
   /** When true the arrow is drawn dotted (a secondary / optional path). */
   dotted: boolean;
+  /**
+   * Optional fixed route shape (default: straight, or one bend):
+   * - 'aroundRight': under the machines and up the outside right edge.
+   * - 'rightThenUp': out of the right side, then up into the bottom of `to`.
+   * - 'downThenAcross': out of the bottom, across, then down into the top of `to`.
+   */
+  route?: 'aroundRight' | 'rightThenUp' | 'downThenAcross';
 }
 
 /**
@@ -248,10 +255,10 @@ export const FLOW_ARROWS: readonly FlowArrow[] = [
   { from: 'tape', to: 'cpu', bidirectional: true, dotted: false },
   { from: 'tape', to: 'tapeStorage', bidirectional: true, dotted: false },
   { from: 'cpu', to: 'printer', bidirectional: false, dotted: false },
-  { from: 'cpu', to: 'reader', bidirectional: true, dotted: false },
+  { from: 'cpu', to: 'reader', bidirectional: true, dotted: false, route: 'rightThenUp' },
   { from: 'cpu', to: 'cardOutput', bidirectional: false, dotted: false },
-  { from: 'cardOutput', to: 'stack', bidirectional: false, dotted: false },
-  { from: 'stack', to: 'reader', bidirectional: false, dotted: true },
+  { from: 'cardOutput', to: 'stack', bidirectional: false, dotted: false, route: 'downThenAcross' },
+  { from: 'stack', to: 'reader', bidirectional: false, dotted: true, route: 'aroundRight' },
   { from: 'keypunch', to: 'stack', bidirectional: false, dotted: false },
   { from: 'stack', to: 'sorter', bidirectional: true, dotted: false },
 ];

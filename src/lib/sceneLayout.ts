@@ -226,6 +226,74 @@ function edgeMargin(size: number): number {
 }
 
 /** Resolve every FLOW_ARROWS connector to concrete geometry. */
+function routeFor(
+  a: FlowArrow,
+  from: TileRect,
+  to: TileRect,
+  scene: readonly StationLayout[],
+): Point[] {
+  switch (a.route) {
+    case 'aroundRight':
+      return routeAroundRight(from, to, scene);
+    case 'rightThenUp': {
+      // Leave just below the top third of `from` (clear of the CPU wordmark),
+      // run right, then up into the left part of `to`'s bottom edge.
+      const y = from.y + from.h * 0.35;
+      const x = to.x + Math.min(40, to.w * 0.2);
+      return [
+        { x: from.x + from.w + ARROW_GAP, y },
+        { x, y },
+        { x, y: to.y + to.h + ARROW_GAP },
+      ];
+    }
+    case 'downThenAcross': {
+      const ax = from.x + from.w / 2;
+      // Arrive near the right of `to`'s top, leaving its middle for labels.
+      const bx = to.x + to.w * 0.75;
+      const ay = from.y + from.h + ARROW_GAP;
+      const by = to.y - ARROW_GAP;
+      const midY = (ay + by) / 2;
+      return [
+        { x: ax, y: ay },
+        { x: ax, y: midY },
+        { x: bx, y: midY },
+        { x: bx, y: by },
+      ];
+    }
+    default:
+      return routeArrow(from, to);
+  }
+}
+
+/** How far outside the machines an around-the-edge arrow runs (world px). */
+export const AROUND_CLEAR = 48;
+
+/**
+ * Route from the bottom of `a`, under everything to its right, up the
+ * outside right edge of the room, and into the right side of `b`.
+ */
+export function routeAroundRight(
+  a: TileRect,
+  b: TileRect,
+  scene: readonly StationLayout[] = SCENE,
+): Point[] {
+  const ax = a.x + a.w / 2;
+  const right = Math.max(...scene.map((st) => st.occupied.x + st.occupied.w)) + AROUND_CLEAR;
+  const below =
+    Math.max(
+      a.y + a.h,
+      ...scene.filter((st) => st.occupied.x + st.occupied.w > ax).map((st) => st.occupied.y + st.occupied.h),
+    ) + AROUND_CLEAR / 2;
+  const by = b.y + b.h / 2;
+  return [
+    { x: ax, y: a.y + a.h + ARROW_GAP },
+    { x: ax, y: below },
+    { x: right, y: below },
+    { x: right, y: by },
+    { x: b.x + b.w + ARROW_GAP, y: by },
+  ];
+}
+
 export function arrowGeometry(
   scene: readonly StationLayout[] = SCENE,
   arrows: readonly FlowArrow[] = FLOW_ARROWS,
@@ -234,7 +302,7 @@ export function arrowGeometry(
     key: `${a.from}->${a.to}`,
     from: a.from,
     to: a.to,
-    points: routeArrow(sceneFor(a.from, scene).occupied, sceneFor(a.to, scene).occupied),
+    points: routeFor(a, sceneFor(a.from, scene).occupied, sceneFor(a.to, scene).occupied, scene),
     bidirectional: a.bidirectional,
     dotted: a.dotted,
   }));
@@ -284,11 +352,16 @@ export interface ViewBox {
 export const HOME_MARGIN = 50;
 export const HOME_REGION: ViewBox = (() => {
   const xs = SCENE.map((st) => st.occupied);
-  const x0 = Math.min(...xs.map((r) => r.x)) - HOME_MARGIN;
-  const y0 = Math.min(...xs.map((r) => r.y)) - HOME_MARGIN;
-  const x1 = Math.max(...xs.map((r) => r.x + r.w)) + HOME_MARGIN;
-  const y1 = Math.max(...xs.map((r) => r.y + r.h)) + HOME_MARGIN;
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  const pts = arrowGeometry().flatMap((a) => a.points);
+  const x0 = Math.min(...xs.map((r) => r.x), ...pts.map((p) => p.x)) - HOME_MARGIN;
+  const y0 = Math.min(...xs.map((r) => r.y), ...pts.map((p) => p.y)) - HOME_MARGIN;
+  const x1 = Math.max(...xs.map((r) => r.x + r.w), ...pts.map((p) => p.x)) + HOME_MARGIN;
+  const y1 = Math.max(...xs.map((r) => r.y + r.h), ...pts.map((p) => p.y)) + HOME_MARGIN;
+  // Keep the "punchline" title (the CPU) in the horizontal centre of the page.
+  const cpu = SCENE.find((st) => st.id === 'cpu')!.occupied;
+  const cx = cpu.x + cpu.w / 2;
+  const half = Math.max(cx - x0, x1 - cx);
+  return { x: cx - half, y: y0, w: half * 2, h: y1 - y0 };
 })();
 
 /**
