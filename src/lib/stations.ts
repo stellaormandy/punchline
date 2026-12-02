@@ -129,12 +129,12 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'tape',
       label: 'Tape drive',
-      rect: { fx: 0.07, fy: 0.28, fw: 0.29, fh: 0.48 },
+      rect: { fx: 0.16, fy: 0.28, fw: 0.23, fh: 0.48 },
     },
     {
       id: 'tapeStorage',
       label: 'Tape storage',
-      rect: { fx: 0.05, fy: 0.8, fw: 0.31, fh: 0.17 },
+      rect: { fx: 0.15, fy: 0.8, fw: 0.24, fh: 0.17 },
     },
     {
       id: 'printer',
@@ -164,12 +164,12 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'keypunch',
       label: 'Keypunch',
-      rect: { fx: 0.4, fy: 0.6, fw: 0.19, fh: 0.3 },
+      rect: { fx: 0.4, fy: 0.58, fw: 0.19, fh: 0.3 },
     },
     {
       id: 'sorter',
       label: 'Sorter',
-      rect: { fx: 0.66, fy: 0.59, fw: 0.22, fh: 0.21 },
+      rect: { fx: 0.66, fy: 0.56, fw: 0.22, fh: 0.21 },
     },
   ] as const
 ).map((s) => {
@@ -253,7 +253,7 @@ export const FLOW_ARROWS: readonly FlowArrow[] = [
   { from: 'cardOutput', to: 'stack', bidirectional: false, dotted: false },
   { from: 'stack', to: 'reader', bidirectional: false, dotted: true },
   { from: 'keypunch', to: 'sorter', bidirectional: false, dotted: false },
-  { from: 'sorter', to: 'reader', bidirectional: false, dotted: false },
+  { from: 'sorter', to: 'reader', bidirectional: true, dotted: false },
 ];
 
 /**

@@ -282,7 +282,7 @@ export interface ViewBox {
  * on the CPU. Zoomed in like the original sketch, so the outer machines (card
  * stack, tape storage) sit partly in frame and invite exploring.
  */
-export const HOME_REGION: ViewBox = { x: 290, y: 140, w: 1300, h: 900 };
+export const HOME_REGION: ViewBox = { x: 409, y: 160, w: 1060, h: 800 };
 
 /**
  * Compute a viewBox with the SAME aspect ratio as the screen (so nothing is

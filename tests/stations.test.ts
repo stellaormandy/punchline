@@ -103,9 +103,9 @@ describe('fractional layout: derived rects match the design constants', () => {
     expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
   };
 
-  it('layoutExtent equals { minX: 92, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }', () => {
+  it('layoutExtent equals { minX: 276, maxX: 1692.8, minY: 34.8, maxY: 1125.2 }', () => {
     const extent = layoutExtent(STATIONS);
-    closeTo(extent.minX, 92);
+    closeTo(extent.minX, 276);
     closeTo(extent.maxX, 1692.8);
     closeTo(extent.minY, 34.8);
     closeTo(extent.maxY, 1125.2);
@@ -132,11 +132,11 @@ describe('fractional layout: derived rects match the design constants', () => {
       return s!.tile;
     };
 
-    // tape: fx .07, fy .28, fw .29, fh .48 → x/y/w/h = fraction × Room size.
+    // tape: fx .16, fy .28, fw .23, fh .48 → x/y/w/h = fraction × Room size.
     const tape = tileById('tape');
-    closeTo(tape.x, 0.07 * ROOM_W); // 128.8
+    closeTo(tape.x, 0.16 * ROOM_W); // 294.4
     closeTo(tape.y, 0.28 * ROOM_H); // 324.8
-    closeTo(tape.w, 0.29 * ROOM_W); // 533.6
+    closeTo(tape.w, 0.23 * ROOM_W); // 423.2
     closeTo(tape.h, 0.48 * ROOM_H); // 556.8
 
     // stack: fx .8, fy .07, fw .12, fh .29.
@@ -146,10 +146,10 @@ describe('fractional layout: derived rects match the design constants', () => {
     closeTo(stack.w, 0.12 * ROOM_W); // 220.8
     closeTo(stack.h, 0.29 * ROOM_H); // 336.4
 
-    // sorter: fx .66, fy .59, fw .22, fh .21.
+    // sorter: fx .66, fy .56, fw .22, fh .21.
     const sorter = tileById('sorter');
     closeTo(sorter.x, 0.66 * ROOM_W); // 1214.4
-    closeTo(sorter.y, 0.59 * ROOM_H); // 684.4
+    closeTo(sorter.y, 0.56 * ROOM_H); // 649.6
     closeTo(sorter.w, 0.22 * ROOM_W); // 404.8
     closeTo(sorter.h, 0.21 * ROOM_H); // 243.6
   });

@@ -1270,6 +1270,17 @@
   font-weight: 700;
   fill: #1c1c1e;
   pointer-events: none;
+  /* Machine names stay hidden until the machine is opened. */
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.room__station.is-focused .room__label {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room__label { transition: none; }
 }
 
 .room__label--cpu {
@@ -1281,7 +1292,7 @@
 .room__wordmark {
   font-family: inherit;
   font-size: 52px;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.03em;
   fill: #1c1c1e;
   pointer-events: none;
