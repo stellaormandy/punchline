@@ -1,5 +1,5 @@
 /**
- * IntroSplash.tsx — the opening animation (about 2 seconds).
+ * IntroSplash.tsx — the opening animation (about 6 seconds, skippable).
  *
  * 1. A white room with no machines visible. The word "punchline" types out one
  *    letter at a time in exactly the room's title place (same font, size and
@@ -46,15 +46,17 @@ const WORD = 'punchline';
 
 /** Timeline (seconds). */
 /** Each letter of the title types in this far apart. */
-const LETTER_GAP = 0.07;
+const LETTER_GAP = 0.15;
 /** Time the whole word takes to type. */
 const TYPE = WORD.length * LETTER_GAP;
 /** Pause after the word is complete, cursor blinking, before the arrow starts. */
-const AFTER_TYPE = 0.18;
+const AFTER_TYPE = 0.7;
 /** Each hop of the data arrow to the next machine takes this long. */
-const HOP = 0.14;
+const HOP = 0.28;
+/** Once every machine is awake, the glowing path holds this long before fading. */
+const HOLD = 0.6;
 /** The overlay cross-fades to the finished room over this long. */
-const FADE = 0.4;
+const FADE = 0.7;
 
 const FLOW_BLUE = '#1d49a7';
 
@@ -144,16 +146,23 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
     hops.forEach((h, i) => at.set(h.wakes, (i + 1) * HOP));
     return at;
   }, [hops, root]);
-  const flowDuration = (hops.length + 1) * HOP;
+  const flowDuration = (hops.length + 1) * HOP + HOLD;
 
   // Measure the title so the blinking cursor sits just after the last letter.
   const textRef = useRef<SVGTextElement | null>(null);
   const [letters, setLetters] = useState<number[] | null>(null);
   const [wordEnd, setWordEnd] = useState<number>(word.x + 120);
+  // The title's font size in scene units (read from the CSS, so it follows any
+  // media query). The cursor is sized from it so it matches the letters on
+  // every device.
+  const [fontSize, setFontSize] = useState<number>(122);
   useLayoutEffect(() => {
     const measure = () => {
       const el = textRef.current;
-      if (!el || typeof el.getStartPositionOfChar !== 'function') return;
+      if (!el) return;
+      const fs = parseFloat(window.getComputedStyle(el).fontSize);
+      if (Number.isFinite(fs) && fs > 0) setFontSize(fs);
+      if (typeof el.getStartPositionOfChar !== 'function') return;
       try {
         setLetters(Array.from(WORD, (_, i) => el.getStartPositionOfChar(i).x));
         if (typeof el.getEndPositionOfChar === 'function') {
@@ -165,6 +174,8 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
     };
     measure();
     void document.fonts?.ready.then(measure);
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
   }, []);
 
   // How many letters have typed in so far (drives both the letters and the
@@ -221,7 +232,11 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
       ? (letters[typed] ?? wordEnd)
       : letters?.[0] ?? word.x
     : wordEnd;
-  const cursorH = 56;
+  // Cursor spans ascender to baseline (like the "l" and "h"), with a little
+  // gap after the last letter, all proportional to the title's font size.
+  const cursorH = fontSize * 0.78;
+  const cursorW = Math.max(2, fontSize * 0.035);
+  const cursorGap = fontSize * 0.06;
 
   return (
     <motion.div
@@ -240,6 +255,19 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
         width="100%"
         height="100%"
       >
+        <defs>
+          {/* Soft blue glow under the data arrow while it draws. */}
+          <filter
+            id="intro-glow"
+            filterUnits="userSpaceOnUse"
+            x={frame.x - 200}
+            y={frame.y - 200}
+            width={frame.w + 400}
+            height={frame.h + 400}
+          >
+            <feGaussianBlur stdDeviation="8" />
+          </filter>
+        </defs>
         {/* Machines, hidden until the data arrow reaches them, then fading and
             scaling in softly (0.96 → 1). The CPU is awake from the start. */}
         {scene.map((s) => {
@@ -312,11 +340,11 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
             is complete and the data arrow begins. */}
         <motion.rect
           className="intro-splash__cursor"
-          x={cursorX}
-          y={word.y - cursorH * 0.78}
-          width={3}
+          x={cursorX + cursorGap}
+          y={word.y - fontSize * 0.72}
+          width={cursorW}
           height={cursorH}
-          rx={1.5}
+          rx={cursorW / 2}
           fill={FLOW_BLUE}
           animate={{ opacity: typing ? [1, 1, 0, 0, 1] : 0 }}
           transition={
@@ -367,7 +395,27 @@ function FlowHop({
     stroke: resting ? RESTING_GREY : FLOW_BLUE,
     strokeDasharray: resting ? restDash : `${len} ${len}`,
   };
+  const draw = { duration: HOP, delay, ease: 'easeInOut' } as const;
   return (
+    <g>
+      {/* Glow: a wide blurred copy of the line that draws with it, then fades
+          away when the path settles to its resting grey. */}
+      <motion.path
+        d={d}
+        fill="none"
+        stroke={FLOW_BLUE}
+        strokeWidth={14}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        filter="url(#intro-glow)"
+        initial={{ strokeDashoffset: len, opacity: 0 }}
+        animate={{ strokeDashoffset: 0, opacity: resting ? 0 : 0.7 }}
+        style={{ strokeDasharray: `${len} ${len}` }}
+        transition={{
+          strokeDashoffset: draw,
+          opacity: resting ? { duration: FADE * 0.6 } : { duration: HOP * 0.4, delay },
+        }}
+      />
     <motion.path
       d={d}
       fill="none"
@@ -382,11 +430,12 @@ function FlowHop({
       }}
       animate={animate}
       transition={{
-        strokeDashoffset: { duration: HOP, delay, ease: 'easeInOut' },
+        strokeDashoffset: draw,
         opacity: { duration: HOP * 0.4, delay },
         stroke: { duration: FADE * 0.6 },
         strokeDasharray: { duration: 0, delay: resting ? FADE * 0.3 : 0 },
       }}
     />
+    </g>
   );
 }

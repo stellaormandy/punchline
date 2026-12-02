@@ -46,7 +46,7 @@ describe('IntroSplash', () => {
     expect(screen.getByText('punchline')).toBeTruthy();
     expect(onDone).not.toHaveBeenCalled();
     act(() => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(12000);
     });
     expect(onDone).toHaveBeenCalledTimes(1);
   });
@@ -58,7 +58,7 @@ describe('IntroSplash', () => {
     const onFadeStart = vi.fn();
     render(<IntroSplash onDone={onDone} onFadeStart={onFadeStart} />);
     act(() => {
-      vi.advanceTimersByTime(5000);
+      vi.advanceTimersByTime(12000);
     });
     expect(onFadeStart).toHaveBeenCalledTimes(1);
     // The fade starts before onDone fires.
