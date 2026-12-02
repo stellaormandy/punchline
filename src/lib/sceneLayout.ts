@@ -354,8 +354,8 @@ const CALLOUT_LEADER = 34;
 /** Keep boxes this far apart and this far from the machine (world px). */
 const CALLOUT_CLEAR = 10;
 
-/** Extra room in each label box for the small "+" / "−" expand marker. */
-export const CALLOUT_MARKER_W = 16;
+/** Extra room in each label box for an expand marker (none: labels are plain). */
+export const CALLOUT_MARKER_W = 0;
 
 function calloutBoxWidth(label: string): number {
   return Math.round(label.length * CALLOUT_CHAR_W + CALLOUT_PAD_X * 2 + CALLOUT_MARKER_W);
@@ -395,44 +395,52 @@ function placeCallout(
   anchor: Point,
   machine: TileRect,
   placed: readonly TileRect[],
-  avoid?: TileRect,
+  avoid: readonly TileRect[] = [],
 ): { box: TileRect; elbow: Point } {
   const w = calloutBoxWidth(spec.label);
   const h = CALLOUT_BOX_H;
 
   // Base position: the box sits one leader-length off the anchor on `side`,
-  // centered across the leader.
-  const build = (dist: number): { box: TileRect; elbow: Point } => {
+  // centered across the leader; `nudge` slides it sideways (the leader then
+  // runs at a slight angle to the box's nearest edge point).
+  const build = (dist: number, nudge = 0): { box: TileRect; elbow: Point } => {
     switch (spec.side) {
       case 'top': {
-        const box = { x: anchor.x - w / 2, y: anchor.y - dist - h, w, h };
-        return { box, elbow: { x: anchor.x, y: box.y + h } };
+        const box = { x: anchor.x - w / 2 + nudge, y: anchor.y - dist - h, w, h };
+        return { box, elbow: { x: clamp(anchor.x, box.x + 6, box.x + w - 6), y: box.y + h } };
       }
       case 'bottom': {
-        const box = { x: anchor.x - w / 2, y: anchor.y + dist, w, h };
-        return { box, elbow: { x: anchor.x, y: box.y } };
+        const box = { x: anchor.x - w / 2 + nudge, y: anchor.y + dist, w, h };
+        return { box, elbow: { x: clamp(anchor.x, box.x + 6, box.x + w - 6), y: box.y } };
       }
       case 'left': {
-        const box = { x: anchor.x - dist - w, y: anchor.y - h / 2, w, h };
-        return { box, elbow: { x: box.x + w, y: anchor.y } };
+        const box = { x: anchor.x - dist - w, y: anchor.y - h / 2 + nudge, w, h };
+        return { box, elbow: { x: box.x + w, y: clamp(anchor.y, box.y + 4, box.y + h - 4) } };
       }
       case 'right':
       default: {
-        const box = { x: anchor.x + dist, y: anchor.y - h / 2, w, h };
-        return { box, elbow: { x: box.x, y: anchor.y } };
+        const box = { x: anchor.x + dist, y: anchor.y - h / 2 + nudge, w, h };
+        return { box, elbow: { x: box.x, y: clamp(anchor.y, box.y + 4, box.y + h - 4) } };
       }
     }
   };
 
-  const blockers = avoid ? [machine, ...placed, avoid] : [machine, ...placed];
-  let dist = CALLOUT_LEADER;
-  // Push the box further out (max ~8 steps) until it clears every blocker.
-  for (let i = 0; i < 8; i++) {
-    const candidate = build(dist);
-    if (!blockers.some((b) => rectsOverlap(candidate.box, b))) return candidate;
-    dist += h + CALLOUT_CLEAR;
-  }
-  return build(dist);
+  const tryAll = (blockers: readonly TileRect[]) => {
+    for (const nudge of [0, 20, -20, 40, -40]) {
+      let dist = CALLOUT_LEADER;
+      // Push the box further out (a few steps) until it clears every blocker.
+      for (let i = 0; i < 8; i++) {
+        const candidate = build(dist, nudge);
+        if (!blockers.some((b) => rectsOverlap(candidate.box, b))) return candidate;
+        dist += h + CALLOUT_CLEAR;
+      }
+    }
+    return null;
+  };
+
+  // First keep clear of the machine, other labels AND the flow arrows; if that
+  // is impossible, at least keep clear of the machine and other labels.
+  return tryAll([machine, ...placed, ...avoid]) ?? tryAll([machine, ...placed]) ?? build(CALLOUT_LEADER);
 }
 
 /**
@@ -444,7 +452,8 @@ function placeCallout(
 export function layoutCallouts(
   layout: StationLayout,
   specs: readonly CalloutSpec[],
-  avoid?: TileRect,
+  /** Extra things label boxes must not sit on (defaults to the flow arrows). */
+  avoid: readonly TileRect[] = arrowRects(),
 ): CalloutGeometry[] {
   // Avoid everything the station visibly occupies (art + label + wordmark),
   // so label boxes never sit on top of the station's name.
@@ -488,12 +497,12 @@ export function focusRegionWithCallouts(
 // ── Callout details (the "more info" layer) ─────────────────────────────────
 
 /** Detail box sizing (world px). */
-export const DETAIL_W = 250;
-const DETAIL_PAD = 12;
-export const DETAIL_LINE_H = 20;
-const DETAIL_CHAR_W = 7.6;
-/** Gap between a label box and its detail box (the thin arrow's length). */
-const DETAIL_GAP = 30;
+export const DETAIL_W = 210;
+const DETAIL_PAD = 10;
+export const DETAIL_LINE_H = 18;
+const DETAIL_CHAR_W = 6.9;
+/** Gap between a label box and its subtext box (the thin line's length). */
+const DETAIL_GAP = 22;
 
 export interface CalloutDetailGeometry {
   label: string;
@@ -535,7 +544,12 @@ export function wrapText(text: string, maxChars: number): string[] {
 export function placeCalloutDetail(
   callout: CalloutGeometry,
   text: string,
+  /** Must never be covered (the machines). */
   blockers: readonly TileRect[],
+  /** If given, the box must also fit inside this (the visible area). */
+  within?: TileRect,
+  /** Best avoided (other labels, arrows); relaxed if there is no room. */
+  soft: readonly TileRect[] = [],
 ): CalloutDetailGeometry {
   const lb = callout.box;
   const lcx = lb.x + lb.w / 2;
@@ -544,10 +558,12 @@ export function placeCalloutDetail(
   type Side = 'left' | 'right' | 'top' | 'bottom';
   const order: readonly Side[] = (
     {
-      left: ['left', 'top', 'bottom', 'right'],
-      right: ['right', 'top', 'bottom', 'left'],
-      top: ['top', 'left', 'right', 'bottom'],
-      bottom: ['bottom', 'left', 'right', 'top'],
+      // Subtext sits under the label first (like a footnote), then above,
+      // then further out on the label's own side.
+      left: ['bottom', 'top', 'left', 'right'],
+      right: ['bottom', 'top', 'right', 'left'],
+      top: ['top', 'bottom', 'left', 'right'],
+      bottom: ['bottom', 'top', 'left', 'right'],
     } as const
   )[callout.side];
 
@@ -586,15 +602,27 @@ export function placeCalloutDetail(
     }
   };
 
-  const clear = (r: TileRect) => !blockers.some((b) => rectsOverlap(r, b, 8));
+  const inside = (r: TileRect) =>
+    !within ||
+    (r.x >= within.x && r.y >= within.y && r.x + r.w <= within.x + within.w && r.y + r.h <= within.y + within.h);
   const nudges = [0, 24, -24, 48, -48, 72, -72, 96, -96, 130, -130, 170, -170, 220, -220, 280, -280];
-  // Prefer the full width; narrow the box (more lines) if there is no room.
-  for (const w of [DETAIL_W, 190, 150]) {
-    const { lines, h } = sizeFor(w);
-    for (const side of order) {
-      for (const n of nudges) {
-        const c = place(side, n, w, h);
-        if (clear(c.box)) return { label: callout.label, lines, ...c };
+  // Passes from strictest to loosest: avoid machines + labels/arrows inside
+  // the visible area; then machines only inside the visible area; then
+  // machines + labels anywhere. Machines are never covered.
+  const passes: ((r: TileRect) => boolean)[] = [
+    (r) => inside(r) && ![...blockers, ...soft].some((b) => rectsOverlap(r, b, 8)),
+    (r) => inside(r) && !blockers.some((b) => rectsOverlap(r, b, 8)),
+    (r) => ![...blockers, ...soft].some((b) => rectsOverlap(r, b, 8)),
+  ];
+  for (const clear of passes) {
+    // Prefer the full width; narrow the box (more lines) if there is no room.
+    for (const w of [DETAIL_W, 170, 140]) {
+      const { lines, h } = sizeFor(w);
+      for (const side of order) {
+        for (const n of nudges) {
+          const c = place(side, n, w, h);
+          if (clear(c.box)) return { label: callout.label, lines, ...c };
+        }
       }
     }
   }
@@ -615,4 +643,22 @@ export function growRegion(region: ViewBox, extra: readonly TileRect[], pad = 28
     y1 = Math.max(y1, r.y + r.h + pad);
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/**
+ * Thin rects covering every flow-arrow segment (padded), so label and subtext
+ * boxes can steer clear of the arrows instead of sitting on top of them.
+ */
+export function arrowRects(scene: readonly StationLayout[] = SCENE, pad = 8): TileRect[] {
+  const rects: TileRect[] = [];
+  for (const a of arrowGeometry(scene)) {
+    for (let i = 1; i < a.points.length; i++) {
+      const p = a.points[i - 1]!;
+      const q = a.points[i]!;
+      const x = Math.min(p.x, q.x) - pad;
+      const y = Math.min(p.y, q.y) - pad;
+      rects.push({ x, y, w: Math.abs(p.x - q.x) + pad * 2, h: Math.abs(p.y - q.y) + pad * 2 });
+    }
+  }
+  return rects;
 }

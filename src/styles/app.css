@@ -1413,9 +1413,19 @@
   outline: none;
 }
 
-.room__callout:hover .room__callout-box,
+.room__callout-label {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 160ms ease;
+}
+
+.room__callout:hover .room__callout-label,
+.room__callout.is-open .room__callout-label {
+  transform: scale(1.08);
+}
+
 .room__callout.is-open .room__callout-box {
-  stroke: #1d49a7;
+  stroke: #b4b4b4;
 }
 
 .room__callout:focus-visible .room__callout-box {
@@ -1441,16 +1451,15 @@
   stroke-linecap: round;
 }
 
+/* Subtext: plainer and smaller than the label it belongs to. */
 .room__detail-box {
-  fill: #f8f7f2;
-  stroke: #e4cfb4;
-  stroke-width: 1;
-  filter: drop-shadow(0 2px 6px rgba(28, 28, 30, 0.08));
+  fill: #f2f2f5;
+  stroke: none;
 }
 
 .room__detail-text {
   font-family: inherit;
-  font-size: 14px;
+  font-size: 12.5px;
   font-weight: 400;
   fill: #3c3c43;
 }

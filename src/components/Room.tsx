@@ -29,8 +29,8 @@ import {
   HOME_REGION,
   SCENE,
   focusRegionWithCallouts,
-  growRegion,
   placeCalloutDetail,
+  arrowRects,
   type CalloutDetailGeometry,
   frameRegion,
   layoutCallouts,
@@ -141,34 +141,49 @@ export function Room({ scene = SCENE }: RoomProps) {
   const [openCallout, setOpenCallout] = useState<string | null>(null);
   useEffect(() => setOpenCallout(null), [focusedId]);
 
-  // The open callout's detail box, placed so it covers no machine and no
-  // other label.
-  const detail = useMemo<CalloutDetailGeometry | null>(() => {
-    if (!openCallout || !focusedContent) return null;
-    const c = callouts.find((x) => x.label === openCallout);
-    const spec = focusedContent.callouts.find((x) => x.label === openCallout);
-    if (!c || !spec) return null;
-    const blockers = [
-      ...scene.map((st) => st.occupied),
-      ...callouts.filter((x) => x.label !== openCallout).map((x) => x.box),
-    ];
-    return placeCalloutDetail(c, spec.text, blockers);
-  }, [openCallout, focusedContent, callouts, scene]);
-
   // Camera: a viewBox with the screen's aspect ratio. In focus mode it frames
   // the machine AND all its callouts (and any open detail box), so nothing is
   // cut off.
   const viewBox = useMemo(() => {
     if (focusedId === null) return frameRegion(HOME_REGION, size.w, size.h);
-    const base = focusRegionWithCallouts(focusedId, callouts, scene);
-    const region = detail ? growRegion(base, [detail.box]) : base;
+    const region = focusRegionWithCallouts(focusedId, callouts, scene);
     if (isMobile) {
       const sheet = Math.round(size.h * 0.58);
       return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w, h: size.h - sheet });
     }
     const panel = Math.min(Math.max(size.w * 0.38, 360), 560) + 32;
     return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w - panel, h: size.h });
-  }, [focusedId, callouts, detail, scene, size, isMobile]);
+  }, [focusedId, callouts, scene, size, isMobile]);
+
+  // The part of the scene the user can actually see (left of the info panel on
+  // desktop, above the bottom sheet on mobile), in world coordinates.
+  const visible = useMemo(() => {
+    const k = viewBox.w / size.w; // world px per screen px
+    if (focusedId === null) return { x: viewBox.x, y: viewBox.y, w: viewBox.w, h: viewBox.h };
+    if (isMobile) {
+      const sheet = Math.round(size.h * 0.58);
+      return { x: viewBox.x, y: viewBox.y, w: viewBox.w, h: (size.h - sheet) * k };
+    }
+    const panel = Math.min(Math.max(size.w * 0.38, 360), 560) + 32;
+    return { x: viewBox.x, y: viewBox.y, w: (size.w - panel) * k, h: viewBox.h };
+  }, [viewBox, size, focusedId, isMobile]);
+
+  // The open callout's subtext box: placed in the visible area so the camera
+  // never has to move, covering no machine and no other label.
+  const detail = useMemo<CalloutDetailGeometry | null>(() => {
+    if (!openCallout || !focusedContent) return null;
+    const c = callouts.find((x) => x.label === openCallout);
+    const spec = focusedContent.callouts.find((x) => x.label === openCallout);
+    if (!c || !spec) return null;
+    const machines = scene.map((st) => st.occupied);
+    const soft = [
+      ...callouts.filter((x) => x.label !== openCallout).map((x) => x.box),
+      ...arrowRects(scene),
+    ];
+    const pad = 12;
+    const area = { x: visible.x + pad, y: visible.y + pad, w: visible.w - pad * 2, h: visible.h - pad * 2 };
+    return placeCalloutDetail(c, spec.text, machines, area, soft);
+  }, [openCallout, focusedContent, callouts, scene, visible]);
 
   const openStation = useCallback((id: StationId) => setFocusedId(id), [setFocusedId]);
   const goHome = useCallback(() => setFocusedId(null), [setFocusedId]);
@@ -390,20 +405,6 @@ function CalloutLayer({
 }) {
   return (
     <g className="room__callouts">
-      <defs>
-        <marker
-          id="callout-detail-head"
-          viewBox="0 0 8 8"
-          refX={0}
-          refY={4}
-          markerWidth={8}
-          markerHeight={8}
-          markerUnits="userSpaceOnUse"
-          orient="auto"
-        >
-          <path d="M 0 0 L 8 4 L 0 8 z" fill="#b4b4b4" />
-        </marker>
-      </defs>
       {callouts.map((c, i) => {
         const open = openLabel === c.label;
         const textX = c.box.x + (c.box.w - CALLOUT_MARKER_W) / 2;
@@ -415,7 +416,7 @@ function CalloutLayer({
             role="button"
             tabIndex={0}
             aria-expanded={open}
-            aria-label={`${c.label}: ${open ? 'hide' : 'show'} more information`}
+            aria-label={`${c.label}: ${open ? 'hide' : 'show'} more about this`}
             onClick={(e) => {
               e.stopPropagation();
               onToggle(c.label);
@@ -442,7 +443,8 @@ function CalloutLayer({
             />
             {/* A small dot right on the machine part. */}
             <circle className="room__callout-dot" cx={c.anchor.x} cy={c.anchor.y} r={3} />
-            {/* The label box (clickable). */}
+            {/* The label (clickable); grows slightly on hover and when open. */}
+            <g className="room__callout-label">
             <rect
               className="room__callout-box"
               data-testid="callout-box"
@@ -463,16 +465,7 @@ function CalloutLayer({
             >
               {c.label}
             </text>
-            <text
-              className="room__callout-marker"
-              x={c.box.x + c.box.w - 14}
-              y={textY}
-              textAnchor="middle"
-              dominantBaseline="central"
-              aria-hidden="true"
-            >
-              {open ? '\u2212' : '+'}
-            </text>
+            </g>
           </motion.g>
         );
       })}
@@ -495,9 +488,8 @@ function CalloutLayer({
             className="room__detail-arrow"
             x1={detail.from.x}
             y1={detail.from.y}
-            x2={shortenTo(detail.from, detail.to, 8).x}
-            y2={shortenTo(detail.from, detail.to, 8).y}
-            markerEnd="url(#callout-detail-head)"
+            x2={detail.to.x}
+            y2={detail.to.y}
           />
           <rect
             className="room__detail-box"
@@ -507,9 +499,9 @@ function CalloutLayer({
             height={detail.box.h}
             rx={10}
           />
-          <text className="room__detail-text" x={detail.box.x + 12} y={detail.box.y + 12} aria-hidden="true">
+          <text className="room__detail-text" x={detail.box.x + 10} y={detail.box.y + 10} aria-hidden="true">
             {detail.lines.map((line, i) => (
-              <tspan key={i} x={detail.box.x + 12} dy={i === 0 ? 14 : DETAIL_LINE_H}>
+              <tspan key={i} x={detail.box.x + 10} dy={i === 0 ? 13 : DETAIL_LINE_H}>
                 {line}
               </tspan>
             ))}
@@ -518,12 +510,4 @@ function CalloutLayer({
       )}
     </g>
   );
-}
-
-/** The point `by` units before `to` on the line from `from` to `to`. */
-function shortenTo(from: { x: number; y: number }, to: { x: number; y: number }, by: number) {
-  const len = Math.hypot(to.x - from.x, to.y - from.y);
-  if (len <= by) return from;
-  const t = (len - by) / len;
-  return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
 }

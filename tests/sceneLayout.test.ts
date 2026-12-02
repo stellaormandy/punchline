@@ -240,3 +240,16 @@ describe('callout details', () => {
     }
   });
 });
+
+describe('callouts and arrows', () => {
+  it('no label box sits on a flow arrow', async () => {
+    const { layoutCallouts, arrowRects } = await import('../src/lib/sceneLayout.js');
+    const { STATION_CONTENT } = await import('../src/content/stations.js');
+    const arrows = arrowRects();
+    for (const st of SCENE) {
+      for (const c of layoutCallouts(st, STATION_CONTENT[st.id].callouts)) {
+        for (const a of arrows) expect(overlaps(c.box, a), `${st.id}/${c.label} on an arrow`).toBe(false);
+      }
+    }
+  });
+});
