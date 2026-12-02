@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import { HOME_REGION, HOME_REGION_MOBILE, SCENE, SCENE_MOBILE, frameRegion, viewBoxString } from '../lib/sceneLayout.js';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion.js';
 import { playPunchClick } from '../lib/sound.js';
@@ -31,15 +31,14 @@ const ROLL = 1.2;
 /** Each title letter punches in this far apart, once the tape stops. */
 const LETTER_GAP = 0.07;
 const LETTERS = 9 * LETTER_GAP + 0.15;
-/** The reel hops up to become the dot on the i. */
-const HOP = 0.5;
-const HOLD = LETTERS + HOP + 0.3;
+const HOLD = LETTERS + 0.35;
 /** The reel shrinks as it pays out tape (to this fraction of its size). */
 const UNSPOOLED = 0.78;
 const FADE = 0.45;
 
-const TAPE_LINE = '#48484c';
-const TAPE_THICK = 3;
+/** The flat face of the tape, seen behind the letters. */
+const TAPE_FACE = '#EFE6CF';
+const TAPE_EDGE = '#D8C9A2';
 const REEL = '#1B1A18';
 const REEL_RIM = '#E4CFB4';
 const SPOKE = '#B4B4B4';
@@ -64,6 +63,16 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
   const [phase, setPhase] = useState<'roll' | 'fade'>('roll');
   const doneRef = useRef(false);
   const fadeStartRef = useRef(onFadeStart);
+  // One progress value (0 → 1) drives both the reel's position and how much
+  // tape has been paid out, so the tape always ends exactly at the reel.
+  const progress = useMotionValue(0);
+  const geom = useRef({ startX: 0, w: 1 });
+  const reelX = useTransform(progress, (p) => geom.current.startX + p * geom.current.w);
+  const bandW = useTransform(progress, (p) => Math.max(0, p * geom.current.w));
+  useEffect(() => {
+    const controls = animate(progress, 1, { duration: ROLL, delay: REEL_IN, ease: [0.45, 0, 0.25, 1] });
+    return () => controls.stop();
+  }, [progress]);
   fadeStartRef.current = onFadeStart;
   const textRef = useRef<SVGTextElement | null>(null);
 
@@ -97,7 +106,6 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
     h: 56,
   }));
   const [letters, setLetters] = useState<number[] | null>(null);
-  const [iDot, setIDot] = useState<{ x: number; y: number } | null>(null);
   useLayoutEffect(() => {
    const measure = () => {
     const el = textRef.current;
@@ -107,10 +115,6 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
       if (b.width > 0) setBox({ x: b.x, y: b.y, w: b.width, h: b.height });
       if (typeof el.getStartPositionOfChar === 'function') {
         setLetters(Array.from('punchline', (_, i) => el.getStartPositionOfChar(i).x));
-      }
-      if (typeof el.getExtentOfChar === 'function') {
-        const e = el.getExtentOfChar(6); // the "i"
-        setIDot({ x: e.x + e.width / 2, y: e.y + e.height * 0.255 });
       }
     } catch {
       /* keep the estimate */
@@ -128,8 +132,6 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
     const timers = Array.from('punchline', (_, i) =>
       window.setTimeout(playPunchClick, start + i * LETTER_GAP * 1000 + 60),
     );
-    // A last click as the reel lands as the i's dot.
-    timers.push(window.setTimeout(playPunchClick, (REEL_IN + ROLL + LETTERS + HOP) * 1000 - 40));
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [reducedMotion]);
 
@@ -161,16 +163,15 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
 
   if (reducedMotion) return null;
 
-  // The tape lies on the "floor" just under the word, seen edge-on as a thin
-  // black line. The reel sits on that line and rolls along it, left to right,
-  // leaving the tape behind it; the letters appear above the tape as it passes.
-  const lineY = word.y + box.h * 0.22;
-  const reelR = box.h * 0.28;
-  // The tape runs a little past each end of the word: a clean solid line with
-  // rounded ends; the reel comes to rest on its right end.
+  // The reel rolls left to right paying out a band of tape, seen flat (its
+  // wide face), running behind the letters; the letters punch in on top.
+  const bandH = box.h * 0.42;
+  const bandCy = word.y - box.h * 0.22;
+  const reelR = bandH * 0.62;
   const padX = box.h * 0.4;
   const tape = { x: box.x - padX, w: box.w + padX * 2 };
-  const reelCy = lineY - reelR;
+  const reelCy = bandCy;
+  geom.current = { startX: tape.x, w: tape.w };
   const startX = tape.x;
   const endX = tape.x + tape.w;
   // Rolling without slipping: turn by distance / radius.
@@ -196,14 +197,7 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
       >
         <defs>
           <clipPath id="intro-reveal">
-            <motion.rect
-              x={startX}
-              y={box.y - box.h}
-              height={box.h * 3}
-              initial={{ width: 0 }}
-              animate={{ width: tape.w }}
-              transition={roll}
-            />
+            <motion.rect x={startX} y={box.y - box.h} height={box.h * 3} style={{ width: bandW }} />
           </clipPath>
         </defs>
 
@@ -212,11 +206,12 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
           <motion.rect
             className="intro-splash__tape"
             x={tape.x}
-            y={lineY - TAPE_THICK / 2}
+            y={bandCy - bandH / 2}
             width={tape.w}
-            height={TAPE_THICK}
-            rx={TAPE_THICK / 2}
-            fill={TAPE_LINE}
+            height={bandH}
+            fill={TAPE_FACE}
+            stroke={TAPE_EDGE}
+            strokeWidth={1.5}
             initial={{ opacity: 1 }}
             animate={{ opacity: phase === 'fade' ? 0 : 1 }}
             transition={{ duration: FADE * 0.6 }}
@@ -248,72 +243,44 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
           </text>
         ))}
 
-        {/* The reel rolls from left to right paying out tape (shrinking as it
-            unspools), waits while the letters punch in, then hops up and
-            shrinks into the dot on the "i". */}
-        {(() => {
-          const total = REEL_IN + ROLL + LETTERS + HOP;
-          const times = [0, REEL_IN / total, (REEL_IN + ROLL) / total, (REEL_IN + ROLL + LETTERS) / total, 1];
-          const ease = ['easeOut', [0.45, 0, 0.25, 1], 'linear', [0.5, 0, 0.3, 1]] as const;
-          const r = reelR * UNSPOOLED;
-          const dot = iDot ?? { x: endX, y: lineY - r };
-          const dy = dot.y - (lineY - r);
-          const sDot = Math.min(1, (box.h * 0.036) / r);
-          return (
+        {/* The reel rolls left to right paying out the tape, getting a little
+            smaller as it unspools, and rests at the tape's end. */}
+        <motion.g
+          style={{ x: reelX }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: phase === 'fade' ? 0 : 1 }}
+          transition={{ opacity: { duration: phase === 'fade' ? FADE * 0.6 : REEL_IN } }}
+        >
+          <motion.g
+            style={{ originX: 0.5, originY: 0.5 }}
+            initial={{ scale: 0.6 }}
+            animate={{ scale: [0.6, 1, UNSPOOLED] }}
+            transition={{ duration: REEL_IN + ROLL, times: [0, REEL_IN / (REEL_IN + ROLL), 1], ease: 'easeOut' }}
+          >
             <motion.g
-              initial={{ x: startX, y: 0, opacity: 0 }}
-              animate={{
-                x: [startX, startX, endX, endX, dot.x],
-                y: [0, 0, 0, 0, dy],
-                opacity: phase === 'fade' ? 0 : [0, 1, 1, 1, 1],
-              }}
-              transition={
-                phase === 'fade'
-                  ? { opacity: { duration: FADE * 0.6 } }
-                  : { duration: total, times, ease: ease as never }
-              }
+              className="intro-splash__reel"
+              initial={{ rotate: 0 }}
+              animate={{ rotate: spin }}
+              transition={roll}
             >
-              {/* Hop: shrink down to the size of the i's dot. */}
-              <motion.g
-                style={{ originX: 0.5, originY: 0.5 }}
-                initial={{ scale: 0.6 }}
-                animate={{ scale: [0.6, 1, 1, 1, sDot] }}
-                transition={{ duration: total, times, ease: ease as never }}
-              >
-                {/* Unspool: the reel gets smaller as tape pays out (sits on the line). */}
-                <motion.g
-                  style={{ originX: 0.5, originY: 1 }}
-                  initial={{ scale: 1 }}
-                  animate={{ scale: [1, 1, UNSPOOLED, UNSPOOLED, UNSPOOLED] }}
-                  transition={{ duration: total, times, ease: ease as never }}
-                >
-                  <motion.g
-                    className="intro-splash__reel"
-                    initial={{ rotate: 0 }}
-                    animate={{ rotate: [0, 0, spin, spin, spin + 200] }}
-                    transition={{ duration: total, times, ease: ease as never }}
-                  >
-                    <circle cx={0} cy={reelCy} r={reelR} fill={REEL} />
-                    <circle cx={0} cy={reelCy} r={reelR * 0.78} fill="none" stroke={REEL_RIM} strokeWidth={reelR * 0.16} />
-                    {[0, 60, 120].map((deg) => (
-                      <rect
-                        key={deg}
-                        x={-reelR * 0.06}
-                        y={reelCy - reelR * 0.7}
-                        width={reelR * 0.12}
-                        height={reelR * 1.4}
-                        rx={reelR * 0.06}
-                        fill={SPOKE}
-                        transform={`rotate(${deg} 0 ${reelCy})`}
-                      />
-                    ))}
-                    <circle cx={0} cy={reelCy} r={reelR * 0.28} fill={HUB} />
-                  </motion.g>
-                </motion.g>
-              </motion.g>
+              <circle cx={0} cy={reelCy} r={reelR} fill={REEL} />
+              <circle cx={0} cy={reelCy} r={reelR * 0.78} fill="none" stroke={REEL_RIM} strokeWidth={reelR * 0.16} />
+              {[0, 60, 120].map((deg) => (
+                <rect
+                  key={deg}
+                  x={-reelR * 0.06}
+                  y={reelCy - reelR * 0.7}
+                  width={reelR * 0.12}
+                  height={reelR * 1.4}
+                  rx={reelR * 0.06}
+                  fill={SPOKE}
+                  transform={`rotate(${deg} 0 ${reelCy})`}
+                />
+              ))}
+              <circle cx={0} cy={reelCy} r={reelR * 0.28} fill={HUB} />
             </motion.g>
-          );
-        })()}
+          </motion.g>
+        </motion.g>
       </svg>
       <span className="visually-hidden">Loading Punchline</span>
     </motion.div>

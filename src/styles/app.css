@@ -2574,7 +2574,8 @@ html[data-theme='night'] .room__watermark {
 }
 
 html[data-theme='night'] .intro-splash__tape {
-  fill: #e5e5ea;
+  fill: #2a2b35;
+  stroke: #3a3b47;
 }
 
 /* Keypunch chads: paper bits knocked out of each hole, falling away. */
