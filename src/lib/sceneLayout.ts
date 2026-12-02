@@ -354,8 +354,11 @@ const CALLOUT_LEADER = 34;
 /** Keep boxes this far apart and this far from the machine (world px). */
 const CALLOUT_CLEAR = 10;
 
+/** Extra room in each label box for the small "+" / "−" expand marker. */
+export const CALLOUT_MARKER_W = 16;
+
 function calloutBoxWidth(label: string): number {
-  return Math.round(label.length * CALLOUT_CHAR_W + CALLOUT_PAD_X * 2);
+  return Math.round(label.length * CALLOUT_CHAR_W + CALLOUT_PAD_X * 2 + CALLOUT_MARKER_W);
 }
 
 /**
@@ -478,6 +481,138 @@ export function focusRegionWithCallouts(
     y0 = Math.min(y0, c.box.y - PAD);
     x1 = Math.max(x1, c.box.x + c.box.w + PAD);
     y1 = Math.max(y1, c.box.y + c.box.h + PAD);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+// ── Callout details (the "more info" layer) ─────────────────────────────────
+
+/** Detail box sizing (world px). */
+export const DETAIL_W = 250;
+const DETAIL_PAD = 12;
+export const DETAIL_LINE_H = 20;
+const DETAIL_CHAR_W = 7.6;
+/** Gap between a label box and its detail box (the thin arrow's length). */
+const DETAIL_GAP = 30;
+
+export interface CalloutDetailGeometry {
+  label: string;
+  /** The detail box rect (world px). */
+  box: TileRect;
+  /** Wrapped text lines for the box. */
+  lines: string[];
+  /** Thin arrow from the label box edge to the detail box edge. */
+  from: Point;
+  to: Point;
+}
+
+/** Word-wrap `text` to at most `maxChars` per line. */
+export function wrapText(text: string, maxChars: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const w of words) {
+    if (!line) line = w;
+    else if (line.length + 1 + w.length <= maxChars) line += ` ${w}`;
+    else {
+      lines.push(line);
+      line = w;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * Place the "more info" box for an opened callout.
+ *
+ * The box goes further out from the label box on the callout's side, joined
+ * to it by a thin arrow. It must not cover any machine (every station's
+ * visible area is a blocker) or any other label box. Candidates are tried in
+ * order: straight out, then nudged along the perpendicular axis, then the
+ * other sides; the first clear spot wins.
+ */
+export function placeCalloutDetail(
+  callout: CalloutGeometry,
+  text: string,
+  blockers: readonly TileRect[],
+): CalloutDetailGeometry {
+  const lb = callout.box;
+  const lcx = lb.x + lb.w / 2;
+  const lcy = lb.y + lb.h / 2;
+
+  type Side = 'left' | 'right' | 'top' | 'bottom';
+  const order: readonly Side[] = (
+    {
+      left: ['left', 'top', 'bottom', 'right'],
+      right: ['right', 'top', 'bottom', 'left'],
+      top: ['top', 'left', 'right', 'bottom'],
+      bottom: ['bottom', 'left', 'right', 'top'],
+    } as const
+  )[callout.side];
+
+  const sizeFor = (w: number) => {
+    const lines = wrapText(text, Math.floor((w - DETAIL_PAD * 2) / DETAIL_CHAR_W));
+    return { lines, h: DETAIL_PAD * 2 + Math.max(1, lines.length) * DETAIL_LINE_H };
+  };
+
+  const place = (
+    side: Side,
+    nudge: number,
+    w: number,
+    h: number,
+  ): { box: TileRect; from: Point; to: Point } => {
+    switch (side) {
+      case 'left': {
+        const box = { x: lb.x - DETAIL_GAP - w, y: lcy - h / 2 + nudge, w, h };
+        const ty = clamp(lcy, box.y + 8, box.y + h - 8);
+        return { box, from: { x: lb.x, y: lcy }, to: { x: box.x + w, y: ty } };
+      }
+      case 'right': {
+        const box = { x: lb.x + lb.w + DETAIL_GAP, y: lcy - h / 2 + nudge, w, h };
+        const ty = clamp(lcy, box.y + 8, box.y + h - 8);
+        return { box, from: { x: lb.x + lb.w, y: lcy }, to: { x: box.x, y: ty } };
+      }
+      case 'top': {
+        const box = { x: lcx - w / 2 + nudge, y: lb.y - DETAIL_GAP - h, w, h };
+        const tx = clamp(lcx, box.x + 8, box.x + w - 8);
+        return { box, from: { x: lcx, y: lb.y }, to: { x: tx, y: box.y + h } };
+      }
+      case 'bottom': {
+        const box = { x: lcx - w / 2 + nudge, y: lb.y + lb.h + DETAIL_GAP, w, h };
+        const tx = clamp(lcx, box.x + 8, box.x + w - 8);
+        return { box, from: { x: lcx, y: lb.y + lb.h }, to: { x: tx, y: box.y } };
+      }
+    }
+  };
+
+  const clear = (r: TileRect) => !blockers.some((b) => rectsOverlap(r, b, 8));
+  const nudges = [0, 24, -24, 48, -48, 72, -72, 96, -96, 130, -130, 170, -170, 220, -220, 280, -280];
+  // Prefer the full width; narrow the box (more lines) if there is no room.
+  for (const w of [DETAIL_W, 190, 150]) {
+    const { lines, h } = sizeFor(w);
+    for (const side of order) {
+      for (const n of nudges) {
+        const c = place(side, n, w, h);
+        if (clear(c.box)) return { label: callout.label, lines, ...c };
+      }
+    }
+  }
+  const { lines, h } = sizeFor(DETAIL_W);
+  return { label: callout.label, lines, ...place(order[0]!, 0, DETAIL_W, h) };
+}
+
+/** Grow a framing region so it also contains `extra` rects (with padding). */
+export function growRegion(region: ViewBox, extra: readonly TileRect[], pad = 28): ViewBox {
+  let x0 = region.x;
+  let y0 = region.y;
+  let x1 = region.x + region.w;
+  let y1 = region.y + region.h;
+  for (const r of extra) {
+    x0 = Math.min(x0, r.x - pad);
+    y0 = Math.min(y0, r.y - pad);
+    x1 = Math.max(x1, r.x + r.w + pad);
+    y1 = Math.max(y1, r.y + r.h + pad);
   }
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }

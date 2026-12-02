@@ -54,8 +54,12 @@ const FLOW_ARROWS: ReadonlyArray<{ from: StationId; to: StationId }> = [
   { from: 'sorter', to: 'reader' },
 ];
 
-/** How close (screen px) an arrow end must be to its machine (art or label). */
-const ADJACENT_PX = 24;
+/**
+ * How close (screen px) an arrow's drawn line must end to its machine (art or
+ * label). The line stops at the arrowhead's base, and the head's tip reaches
+ * the rest of the way, so allow the gap plus one arrowhead.
+ */
+const ADJACENT_PX = 40;
 
 function overlapDepth(a: Box, b: Box): number {
   const ix = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
