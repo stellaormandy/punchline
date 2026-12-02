@@ -443,7 +443,9 @@ export function layoutCallouts(
   specs: readonly CalloutSpec[],
   avoid?: TileRect,
 ): CalloutGeometry[] {
-  const machine = layout.drawn;
+  // Avoid everything the station visibly occupies (art + label + wordmark),
+  // so label boxes never sit on top of the station's name.
+  const machine = layout.occupied;
   const placed: TileRect[] = [];
   const out: CalloutGeometry[] = [];
   for (const spec of specs) {
@@ -453,4 +455,29 @@ export function layoutCallouts(
     out.push({ label: spec.label, side: spec.side, anchor, elbow, box });
   }
   return out;
+}
+
+/**
+ * Focus framing that also fits every callout box, so labels are never cut off
+ * by the edge of the screen when a machine is zoomed in.
+ */
+export function focusRegionWithCallouts(
+  id: StationId,
+  callouts: readonly CalloutGeometry[],
+  scene = SCENE,
+): ViewBox {
+  const base = focusRegion(id, scene);
+  if (callouts.length === 0) return base;
+  const PAD = 28;
+  let x0 = base.x;
+  let y0 = base.y;
+  let x1 = base.x + base.w;
+  let y1 = base.y + base.h;
+  for (const c of callouts) {
+    x0 = Math.min(x0, c.box.x - PAD);
+    y0 = Math.min(y0, c.box.y - PAD);
+    x1 = Math.max(x1, c.box.x + c.box.w + PAD);
+    y1 = Math.max(y1, c.box.y + c.box.h + PAD);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }

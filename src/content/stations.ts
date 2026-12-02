@@ -67,8 +67,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       {
         label: 'Console lights',
         text: 'Each light showed a bit inside the machine. Operators could watch data move by watching the lights blink.',
-        point: { x: 140, y: 46 },
-        side: 'top',
+        point: { x: 60, y: 46 },
+        side: 'left',
       },
       {
         label: 'Memory',
@@ -106,8 +106,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       {
         label: 'Reading station',
         text: 'Small metal brushes touched each card. Wherever there was a hole, electricity flowed through and the machine knew a hole was there.',
-        point: { x: 140, y: 85 },
-        side: 'bottom',
+        point: { x: 140, y: 72 },
+        side: 'top',
       },
       {
         label: 'Stacker',
@@ -184,8 +184,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       {
         label: 'Keyboard',
         text: 'Each key punched the hole pattern for one character into the current column.',
-        point: { x: 110, y: 145 },
-        side: 'bottom',
+        point: { x: 164, y: 150 },
+        side: 'right',
       },
       {
         label: 'Punch station',
@@ -231,8 +231,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       {
         label: 'Pockets',
         text: 'One for each of the 12 hole rows, plus one for cards with no hole in that column (rejects).',
-        point: { x: 120, y: 116 },
-        side: 'bottom',
+        point: { x: 204, y: 116 },
+        side: 'right',
       },
     ],
     howItWorked:
@@ -315,13 +315,13 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       {
         label: 'Tape rack',
         text: 'Each reel is one saved deck. Real computer rooms had whole walls of them.',
-        point: { x: 110, y: 56 },
-        side: 'top',
+        point: { x: 173, y: 56 },
+        side: 'right',
       },
       {
         label: 'Labels',
         text: 'Every reel was labelled by hand so operators could find the right one.',
-        point: { x: 50, y: 108 },
+        point: { x: 47, y: 110 },
         side: 'left',
       },
     ],

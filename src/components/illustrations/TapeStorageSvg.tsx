@@ -17,8 +17,10 @@ import type { IllustrationProps } from './CpuSvg.js';
 export function TapeStorageSvg({ className }: IllustrationProps) {
   const cols = [0, 1, 2, 3];
   const rows = [0, 1];
-  const startX = 40;
-  const startY = 46;
+  // Four reels per shelf, evenly spaced inside the cream rack (x 26–194),
+  // each row centred on its shelf (top shelf y 30–82, bottom shelf y 86–134).
+  const startX = 47;
+  const startY = 56;
   const dx = 42;
   const dy = 54;
   return (
@@ -45,7 +47,7 @@ export function TapeStorageSvg({ className }: IllustrationProps) {
             const dark = (r + c) % 2 === 0;
             return (
               <g key={`reel-${r}-${c}`}>
-                <circle cx={cx} cy={cy} r={16} fill={dark ? P.nearBlack : P.tan} />
+                <circle cx={cx} cy={cy} r={15} fill={dark ? P.nearBlack : P.tan} />
                 <circle cx={cx} cy={cy} r={5} fill={P.cream} />
               </g>
             );

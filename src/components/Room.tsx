@@ -28,7 +28,7 @@ import type { StationId } from '../lib/stations.js';
 import {
   HOME_REGION,
   SCENE,
-  focusRegion,
+  focusRegionWithCallouts,
   frameRegion,
   layoutCallouts,
   sceneFor,
@@ -103,17 +103,28 @@ export function Room({ scene = SCENE }: RoomProps) {
   const { ref: roomRef, size } = useElementSize<HTMLDivElement>();
   const isMobile = size.w < MOBILE_BREAKPOINT;
 
-  // Camera: a viewBox with the screen's aspect ratio.
+  const focused = focusedId ? sceneFor(focusedId, scene) : null;
+  const focusedContent = focusedId ? STATION_CONTENT[focusedId] : null;
+
+  // Callouts for the focused station, resolved to world geometry. Placed so no
+  // label box overlaps the machine, its name, or another label box.
+  const callouts = useMemo<CalloutGeometry[]>(() => {
+    if (!focused || !focusedContent) return [];
+    return layoutCallouts(focused, focusedContent.callouts);
+  }, [focused, focusedContent]);
+
+  // Camera: a viewBox with the screen's aspect ratio. In focus mode it frames
+  // the machine AND all its callouts, so no label is cut off.
   const viewBox = useMemo(() => {
     if (focusedId === null) return frameRegion(HOME_REGION, size.w, size.h);
-    const region = focusRegion(focusedId, scene);
+    const region = focusRegionWithCallouts(focusedId, callouts, scene);
     if (isMobile) {
       const sheet = Math.round(size.h * 0.58);
       return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w, h: size.h - sheet });
     }
     const panel = Math.min(Math.max(size.w * 0.38, 360), 560) + 32;
     return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w - panel, h: size.h });
-  }, [focusedId, scene, size, isMobile]);
+  }, [focusedId, callouts, scene, size, isMobile]);
 
   const openStation = useCallback((id: StationId) => setFocusedId(id), []);
   const goHome = useCallback(() => setFocusedId(null), []);
@@ -152,15 +163,6 @@ export function Room({ scene = SCENE }: RoomProps) {
   );
 
   const transition = reducedMotion ? { duration: 0 } : CAMERA_SPRING;
-  const focused = focusedId ? sceneFor(focusedId, scene) : null;
-  const focusedContent = focusedId ? STATION_CONTENT[focusedId] : null;
-
-  // Callouts for the focused station, resolved to world geometry. Placed so no
-  // label box overlaps the machine or another label box (sceneLayout math).
-  const callouts = useMemo<CalloutGeometry[]>(() => {
-    if (!focused || !focusedContent) return [];
-    return layoutCallouts(focused, focusedContent.callouts);
-  }, [focused, focusedContent]);
 
   return (
     <div

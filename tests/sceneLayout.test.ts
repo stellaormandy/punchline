@@ -202,8 +202,8 @@ describe('callout placement', () => {
 
       for (let i = 0; i < placed.length; i++) {
         const box = placed[i]!.box;
-        // Box does not overlap the machine's drawn rect.
-        expect(strictOverlap(box, layout.drawn), `${st.id} callout ${i} over machine`).toBe(false);
+        // Box does not overlap the machine's visible area (art, name, wordmark).
+        expect(strictOverlap(box, layout.occupied), `${st.id} callout ${i} over machine`).toBe(false);
         // Box does not overlap any other placed box.
         for (let j = 0; j < placed.length; j++) {
           if (i === j) continue;

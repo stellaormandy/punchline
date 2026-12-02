@@ -188,36 +188,36 @@ Tapes were taken off the drive and filed on racks, sometimes for years. When a j
 
 ## Callout anchors (for drawing the leader lines)
 
-Each callout's leader line ends at a point on the machine drawing. Points are in the illustration's own viewBox units (the numbers in each SVG's `viewBox`), so they stay correct at any zoom: convert with the station's `drawn` rect from `src/lib/sceneLayout.ts` (`worldX = drawn.x + px * drawn.w / viewBoxWidth`, same for y). "Side" is where the label box should sit relative to the machine.
+Each callout's leader line ends at a point on the machine drawing. Points are in the illustration's own viewBox units (the numbers in each SVG's `viewBox`), so they stay correct at any zoom: convert with the station's `drawn` rect from `src/lib/sceneLayout.ts` (`worldX = drawn.x + px * drawn.w / viewBoxWidth`, same for y). "Side" is where the label box should sit relative to the machine. Avoid "bottom": a box below the machine would sit on top of the station name.
 
 | Station (viewBox) | Callout | Point (x, y) | Side |
 |---|---|---|---|
-| CPU (280×150) | Console lights | 140, 46 | top |
+| CPU (280×150) | Console lights | 60, 46 | left |
 | | Memory | 40, 100 | left |
 | | Control buttons | 204, 72 | right |
 | Card reader (280×150) | Input hopper | 72, 30 | left |
-| | Reading station | 140, 85 | bottom |
+| | Reading station | 140, 72 | top |
 | | Stacker | 208, 30 | right |
 | Card output (200×180) | Punch unit | 100, 66 | left |
 | | Output tray | 100, 144 | right |
 | Card stack (200×160) | Printed top edge | 100, 42 | top |
 | | Columns 73–80 | 162, 58 | right |
 | | Cut corner | 46, 38 | left |
-| Keypunch (220×200) | Keyboard | 110, 145 | bottom |
+| Keypunch (220×200) | Keyboard | 164, 150 | right |
 | | Punch station | 150, 62 | right |
 | | Printing head | 100, 44 | top |
 | | Chip box | 30, 100 | left |
 | Sorter (240×150) | Feed hopper | 181, 22 | right |
 | | Reading brush | 60, 42 | left |
-| | Pockets | 120, 116 | bottom |
+| | Pockets | 204, 116 | right |
 | Printer (240×180) | Paper feed | 70, 44 | left |
 | | Print line | 120, 102 | right |
 | | Output | 140, 22 | top |
 | Tape drive (180×280) | Reels | 66, 66 | left |
 | | Read/write head | 140, 105 | right |
 | | Vacuum column | 90, 190 | right |
-| Tape storage (220×160) | Tape rack | 110, 56 | top |
-| | Labels | 50, 108 | left |
+| Tape storage (220×160) | Tape rack | 173, 56 | right |
+| | Labels | 47, 110 | left |
 
 ## Fact-check notes (not shown in the app)
 
