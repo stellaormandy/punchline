@@ -1313,11 +1313,11 @@
 }
 
 .room__wordmark {
-  font-family: inherit;
-  font-size: 52px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  fill: #1c1c1e;
+  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  font-size: 122px;
+  font-weight: 400;
+  letter-spacing: -2px;
+  fill: #48484c;
   pointer-events: none;
   user-select: none;
 }
@@ -2489,7 +2489,8 @@ html[data-theme='night'] .room-scope {
 }
 
 html[data-theme='night'] .room__wordmark {
-  fill: #f5f5f7;
+  fill: #fff4d6;
+  filter: drop-shadow(0 0 10px rgba(255, 236, 190, 0.45));
 }
 
 html[data-theme='night'] .room__label {
@@ -2605,4 +2606,17 @@ html[data-theme='night'] .intro-splash__tape {
 
 @media (prefers-reduced-motion: reduce) {
   .chad { display: none; }
+}
+
+/* Phones: Sound and Night are icon-only so the corner buttons fit one row. */
+.room__restart-btn {
+  white-space: nowrap;
+}
+
+.room--mobile .room__btn-text--hide-sm {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }

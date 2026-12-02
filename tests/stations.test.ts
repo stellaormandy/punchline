@@ -103,12 +103,12 @@ describe('fractional layout: derived rects match the design constants', () => {
     expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
   };
 
-  it('layoutExtent equals { minX: 50, maxX: 1840, minY: 15, maxY: 1070 }', () => {
+  it('layoutExtent equals { minX: 50, maxX: 1840, minY: 15, maxY: 1110 }', () => {
     const extent = layoutExtent(STATIONS);
     closeTo(extent.minX, 50);
     closeTo(extent.maxX, 1840);
     closeTo(extent.minY, 15);
-    closeTo(extent.maxY, 1070);
+    closeTo(extent.maxY, 1110);
   });
 
   it('exposes CPU_POS as the CPU tile center', () => {
@@ -142,14 +142,14 @@ describe('fractional layout: derived rects match the design constants', () => {
     // stack: centre column, bottom row.
     const stack = tileById('stack');
     closeTo(stack.x, 0.4451 * ROOM_W);
-    closeTo(stack.y, 0.6379 * ROOM_H);
+    closeTo(stack.y, 0.6724 * ROOM_H);
     closeTo(stack.w, 0.1304 * ROOM_W);
     closeTo(stack.h, 0.2845 * ROOM_H);
 
     // sorter: right column, bottom row.
     const sorter = tileById('sorter');
     closeTo(sorter.x, 0.7826 * ROOM_W);
-    closeTo(sorter.y, 0.6379 * ROOM_H);
+    closeTo(sorter.y, 0.6724 * ROOM_H);
     closeTo(sorter.w, 0.2174 * ROOM_W);
     closeTo(sorter.h, 0.2845 * ROOM_H);
   });

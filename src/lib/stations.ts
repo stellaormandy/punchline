@@ -139,12 +139,12 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'printer',
       label: 'Printer',
-      rect: { fx: 0.4125, fy: 0.0129, fw: 0.1957, fh: 0.2845 },
+      rect: { fx: 0.4125, fy: 0.0129, fw: 0.1957, fh: 0.2586 },
     },
     {
       id: 'cpu',
       label: 'CPU',
-      rect: { fx: 0.3935, fy: 0.306, fw: 0.2337, fh: 0.3302 },
+      rect: { fx: 0.3935, fy: 0.3405, fw: 0.2337, fh: 0.3302 },
     },
     {
       id: 'cardOutput',
@@ -154,7 +154,7 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'stack',
       label: 'Card stack',
-      rect: { fx: 0.4451, fy: 0.6379, fw: 0.1304, fh: 0.2845 },
+      rect: { fx: 0.4451, fy: 0.6724, fw: 0.1304, fh: 0.2845 },
     },
     {
       id: 'reader',
@@ -164,12 +164,12 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'keypunch',
       label: 'Keypunch',
-      rect: { fx: 0.0326, fy: 0.6379, fw: 0.1957, fh: 0.2845 },
+      rect: { fx: 0.0326, fy: 0.6724, fw: 0.1957, fh: 0.2845 },
     },
     {
       id: 'sorter',
       label: 'Sorter',
-      rect: { fx: 0.7826, fy: 0.6379, fw: 0.2174, fh: 0.2845 },
+      rect: { fx: 0.7826, fy: 0.6724, fw: 0.2174, fh: 0.2845 },
     },
   ] as const
 ).map((s) => {
@@ -297,7 +297,7 @@ export const STATIONS_MOBILE: readonly StationDef[] = (
     {
       id: 'cpu',
       label: 'CPU',
-      rect: { fx: 0.1304, fy: 0.3328, fw: 0.2283, fh: 0.3732 },
+      rect: { fx: 0.1304, fy: 0.3707, fw: 0.2283, fh: 0.3621 },
     },
     {
       id: 'tape',

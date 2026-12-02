@@ -73,7 +73,7 @@ export function SoundToggle() {
       onClick={() => setMuted(!muted)}
     >
       {muted ? <VolumeX size={14} aria-hidden="true" /> : <Volume2 size={14} aria-hidden="true" />}
-      {muted ? 'Sound off' : 'Sound on'}
+      <span className="room__btn-text--hide-sm">{muted ? 'Sound off' : 'Sound on'}</span>
     </button>
   );
 }
@@ -92,7 +92,7 @@ export function ThemeToggle() {
       onClick={() => setTheme(night ? 'day' : 'night')}
     >
       {night ? <Sun size={14} aria-hidden="true" /> : <Moon size={14} aria-hidden="true" />}
-      {night ? 'Day' : 'Night'}
+      <span className="room__btn-text--hide-sm">{night ? 'Day' : 'Night'}</span>
     </button>
   );
 }

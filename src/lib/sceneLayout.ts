@@ -60,7 +60,10 @@ export const TILE_PAD = 8;
 /** Height reserved below the art for the station label (world px). */
 export const LABEL_BAND = 40;
 /** Height reserved above the CPU art for the "punchline" wordmark (world px). */
-export const WORDMARK_BAND = 58;
+export const WORDMARK_BAND = 128;
+/** Space the CPU tile sets aside for the title when sizing the drawing (the
+ *  title itself may rise a little further, into the gap above the tile). */
+export const WORDMARK_RESERVE = 80;
 /** Gap between a machine's occupied rect and an arrow endpoint (world px). */
 export const ARROW_GAP = 14;
 /** Minimum shared span needed to draw a perfectly straight connector. */
@@ -97,7 +100,7 @@ export function fitAspect(box: TileRect, aw: number, ah: number): TileRect {
 /** Compute the drawn layout for one station. */
 export function layoutStation(s: StationDef): StationLayout {
   const t = s.tile;
-  const top = s.id === 'cpu' ? WORDMARK_BAND : 0;
+  const top = s.id === 'cpu' ? WORDMARK_RESERVE : 0;
   const artBox: TileRect = {
     x: t.x + TILE_PAD,
     y: t.y + TILE_PAD + top,
@@ -117,7 +120,7 @@ export function layoutStation(s: StationDef): StationLayout {
   const cx = content.x + content.w / 2;
   const bottom = content.y + content.h;
   const labelPos = { x: cx, y: bottom + 30 };
-  const wordmarkPos = s.id === 'cpu' ? { x: cx, y: content.y - 18 } : undefined;
+  const wordmarkPos = s.id === 'cpu' ? { x: cx, y: content.y - 30 } : undefined;
   const occTop = s.id === 'cpu' ? content.y - WORDMARK_BAND : content.y;
   const occupied: TileRect = {
     x: content.x,
@@ -241,9 +244,9 @@ function routeFor(
     case 'aroundRight':
       return routeAroundRight(from, to, scene);
     case 'rightThenUp': {
-      // Leave just below the top third of `from` (clear of the CPU wordmark),
+      // Leave a little below the top of the drawing (clear of the CPU's title),
       // run right, then up into the left part of `to`'s bottom edge.
-      const y = from.y + from.h * 0.35;
+      const y = from.y + from.h * 0.45;
       const x = to.x + Math.min(40, to.w * 0.2);
       return [
         { x: from.x + from.w + ARROW_GAP, y },

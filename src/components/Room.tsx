@@ -220,13 +220,18 @@ function Wordmark({ x, y, ready }: { x: number; y: number; ready: boolean }) {
 
   // Measure each letter's position so they can animate on their own.
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el || typeof el.getStartPositionOfChar !== 'function') return;
-    try {
-      setLetters(Array.from(WORD, (ch, i) => ({ ch, x: el.getStartPositionOfChar(i).x })));
-    } catch {
-      /* keep the plain title */
-    }
+    const measure = () => {
+      const el = ref.current;
+      if (!el || typeof el.getStartPositionOfChar !== 'function') return;
+      try {
+        setLetters(Array.from(WORD, (ch, i) => ({ ch, x: el.getStartPositionOfChar(i).x })));
+      } catch {
+        /* keep the plain title */
+      }
+    };
+    measure();
+    // Measure again once the title font has loaded.
+    void document.fonts?.ready.then(measure);
   }, [x, y]);
 
   useEffect(() => {

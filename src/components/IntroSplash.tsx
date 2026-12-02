@@ -33,8 +33,8 @@ const LETTER_GAP = 0.07;
 const HOLD = 9 * LETTER_GAP + 0.55;
 const FADE = 0.45;
 
-const TAPE_LINE = '#1B1A18';
-const TAPE_THICK = 4;
+const TAPE_LINE = '#48484c';
+const TAPE_THICK = 3;
 const REEL = '#1B1A18';
 const REEL_RIM = '#E4CFB4';
 const SPOKE = '#B4B4B4';
@@ -93,6 +93,7 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
   }));
   const [letters, setLetters] = useState<number[] | null>(null);
   useLayoutEffect(() => {
+   const measure = () => {
     const el = textRef.current;
     if (!el || typeof el.getBBox !== 'function') return;
     try {
@@ -104,6 +105,10 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
     } catch {
       /* keep the estimate */
     }
+   };
+    measure();
+    // Measure again once the title font has loaded.
+    void document.fonts?.ready.then(measure);
   }, []);
 
   // A punch click for each letter as it appears.
