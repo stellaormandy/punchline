@@ -178,6 +178,25 @@ test.describe('Room layout', () => {
     }
   });
 
+  test('home: Tab reaches stations in data-flow order, keypunch first', async ({ page }) => {
+    const expected = ['keypunch', 'stack', 'reader', 'cpu', 'tape', 'tapeStorage', 'cardOutput', 'printer', 'sorter'];
+    const seen: string[] = [];
+    for (let i = 0; i < 40 && seen.length < expected.length; i++) {
+      await page.keyboard.press('Tab');
+      const id = await page.evaluate(() => document.activeElement?.getAttribute('data-station') ?? null);
+      if (id) seen.push(id);
+    }
+    expect(seen).toEqual(expected);
+  });
+
+  test('keypunch panel: primary button is in the viewport at 1440x900', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByTestId('station-keypunch').dispatchEvent('click');
+    await expect(page.locator('.room__panel')).toBeVisible();
+    await waitForCamera(page);
+    await expect(page.getByRole('button', { name: 'Punch it' })).toBeInViewport({ ratio: 1 });
+  });
+
   for (const id of STATION_IDS) {
     test(`focus "${id}": machine beside the panel, Escape returns home`, async ({ page }) => {
       const vp = page.viewportSize()!;

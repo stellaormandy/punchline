@@ -132,6 +132,19 @@ export const FLOW_ORDER: readonly StationId[] = [
   'tapeStorage',
 ];
 
+/** Keyboard Tab order of the machines on the home view (data-flow order). */
+export const TAB_ORDER: readonly StationId[] = [
+  'keypunch',
+  'stack',
+  'reader',
+  'cpu',
+  'tape',
+  'tapeStorage',
+  'cardOutput',
+  'printer',
+  'sorter',
+];
+
 /** Guided first run: where to go next, and what finishes each stop. */
 export const TOUR_KEY = 'punchline.tour.v1';
 export const TOUR: readonly {
@@ -499,7 +512,7 @@ export function Room({ scene, titleReady = true, awake = true }: RoomProps) {
         {/* Arrows first, so they sit behind the machines. */}
         <FlowArrows scene={activeScene} arrows={activeArrowGraph} active={activeArrows} />
 
-        {activeScene.map((s) => {
+        {[...activeScene].sort((a, b) => TAB_ORDER.indexOf(a.id) - TAB_ORDER.indexOf(b.id)).map((s) => {
           const Illustration = STATION_ILLUSTRATIONS[s.id];
           const hit = s.occupied;
           return (
@@ -640,6 +653,11 @@ export function Room({ scene, titleReady = true, awake = true }: RoomProps) {
               <ArrowLeft size={18} aria-hidden="true" />
               <span>Back to room</span>
             </button>
+            <h2 className="room__panel-title">{focused.label}</h2>
+
+            {/* The station's main interaction. */}
+            <div className="room__panel-controls">{stationControls(focused.id)}</div>
+
             {/* Guided tour: what to do here, or a button straight to the next machine. */}
             {tourStop && (
               <div className="room__tour-chip" data-testid="tour-chip">
@@ -663,8 +681,6 @@ export function Room({ scene, titleReady = true, awake = true }: RoomProps) {
                 </button>
               </div>
             )}
-            <h2 className="room__panel-title">{focused.label}</h2>
-
             {/* How it really worked (plain language, no trademarks). */}
             <p className="room__panel-text">{focusedContent.howItWorked}</p>
 
@@ -698,8 +714,6 @@ export function Room({ scene, titleReady = true, awake = true }: RoomProps) {
               </a>
             </p>
 
-            {/* The station's main interaction. */}
-            <div className="room__panel-controls">{stationControls(focused.id)}</div>
           </section>
         </motion.aside>
       )}

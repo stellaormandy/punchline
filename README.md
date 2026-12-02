@@ -20,6 +20,7 @@ npm run dev        # start the dev server
 npm test           # run the test suite (vitest --run)
 npm run build      # type-check and build for production
 ```
+Requires Node 20 or newer (see `.nvmrc`, Node 22 recommended).
 
 No backend, no accounts. Everything runs in the browser.
 
@@ -39,3 +40,4 @@ Vite + React + TypeScript (strict), plain CSS with design tokens, HTML Canvas fo
 ## License
 
 MIT — see [LICENSE](LICENSE).
+

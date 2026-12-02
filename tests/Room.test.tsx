@@ -86,7 +86,7 @@ const { motionMock } = vi.hoisted(() => {
 
 vi.mock('framer-motion', motionMock);
 
-import { Room } from '../src/components/Room.js';
+import { Room, TAB_ORDER } from '../src/components/Room.js';
 import { DeckStoreProvider } from '../src/components/DeckStoreProvider.js';
 import { RoomStateProvider } from '../src/components/RoomStateProvider.js';
 import { STATIONS } from '../src/lib/stations.js';
@@ -174,13 +174,13 @@ describe('the room is one svg scene', () => {
     expect(container.querySelectorAll('svg.room__scene')).toHaveLength(1);
   });
 
-  it('renders all nine machines as openable buttons, in STATIONS order', () => {
+  it('renders all nine machines as openable buttons, in Tab (data-flow) order', () => {
     render(<Room />);
     const buttons = screen
       .getAllByRole('button')
       .filter((b) => /^Open /.test(b.getAttribute('aria-label') ?? ''));
     expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(
-      STATIONS.map((s) => `Open ${s.label}`),
+      TAB_ORDER.map((id) => `Open ${STATIONS.find((s) => s.id === id)!.label}`),
     );
     for (const b of buttons) expect(b.getAttribute('tabindex')).toBe('0');
   });

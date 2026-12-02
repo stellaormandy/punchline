@@ -15,6 +15,7 @@
     "url": "git+https://github.com/stellaormandy/punchline.git"
   },
   "license": "MIT",
+  "engines": { "node": ">=20" },
   "dependencies": {
     "@fontsource/instrument-serif": "^5.3.0",
     "framer-motion": "^11.18.2",
@@ -43,3 +44,4 @@
     "esbuild@0.21.5": true
   }
 }
+
