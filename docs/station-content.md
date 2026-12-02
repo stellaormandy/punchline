@@ -199,7 +199,7 @@ Each callout's leader line ends at a point on the machine drawing. Points are in
 | | Reading station | 140, 72 | top |
 | | Stacker | 208, 30 | right |
 | Card output (200×180) | Punch unit | 100, 66 | left |
-| | Output tray | 100, 144 | right |
+| | Output tray | 120, 144 | left |
 | Card stack (200×160) | Printed top edge | 100, 42 | top |
 | | Columns 73–80 | 162, 58 | right |
 | | Cut corner | 46, 38 | left |
@@ -213,9 +213,9 @@ Each callout's leader line ends at a point on the machine drawing. Points are in
 | Printer (240×180) | Paper feed | 70, 44 | left |
 | | Print line | 120, 102 | right |
 | | Output | 140, 22 | top |
-| Tape drive (180×280) | Reels | 66, 66 | left |
-| | Read/write head | 140, 105 | right |
-| | Vacuum column | 90, 190 | right |
+| Tape drive (240×280) | Reels | 80, 64 | left |
+| | Read/write head | 190, 105 | right |
+| | Vacuum column | 164, 190 | right |
 | Tape storage (220×160) | Tape rack | 173, 56 | right |
 | | Labels | 47, 110 | left |
 

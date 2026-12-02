@@ -2093,3 +2093,84 @@
   margin-top: 2px;
   color: #6e6e73;
 }
+
+/* ── Restart button (top-left) + watermark (bottom-left) ─────────────── */
+.room__restart {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 5;
+}
+
+.room__restart-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid #e0e0e5;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  color: #6e6e73;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.room__restart-btn:hover {
+  color: #1c1c1e;
+  border-color: #c7c7cc;
+}
+
+.room__restart-confirm {
+  width: 250px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 6px 24px rgba(28, 28, 30, 0.14);
+  font-size: 0.85rem;
+  color: #3a3a3c;
+}
+
+.room__restart-confirm p {
+  margin: 0 0 10px;
+  line-height: 1.4;
+}
+
+.room__restart-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.room__restart-actions button {
+  flex: 1;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.room__restart-yes {
+  background: #d70015;
+  color: #ffffff;
+}
+
+.room__restart-no {
+  background: #f2f2f5;
+  color: #1c1c1e;
+}
+
+.room__watermark {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #b0b0b5;
+  pointer-events: none;
+  user-select: none;
+}

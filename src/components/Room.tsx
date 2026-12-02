@@ -23,6 +23,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { motion } from 'framer-motion';
+import { RestartButton } from './RestartButton.js';
 import { ArrowLeft, ExternalLink, Landmark, Lightbulb } from 'lucide-react';
 import type { StationId } from '../lib/stations.js';
 import {
@@ -348,6 +349,12 @@ export function Room({ scene = SCENE }: RoomProps) {
           />
         )}
       </motion.svg>
+
+      {/* Restart (top-left) and watermark (bottom-left). */}
+      <RestartButton />
+      <p className="room__watermark" aria-label="Made by Stella Ormandy, 2026">
+        © Stella Ormandy 2026
+      </p>
 
       {focused && focusedContent && (
         <motion.aside

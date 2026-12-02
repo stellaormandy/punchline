@@ -103,9 +103,9 @@ describe('fractional layout: derived rects match the design constants', () => {
     expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
   };
 
-  it('layoutExtent equals { minX: 60, maxX: 1840, minY: 15, maxY: 1070 }', () => {
+  it('layoutExtent equals { minX: 50, maxX: 1840, minY: 15, maxY: 1070 }', () => {
     const extent = layoutExtent(STATIONS);
-    closeTo(extent.minX, 60);
+    closeTo(extent.minX, 50);
     closeTo(extent.maxX, 1840);
     closeTo(extent.minY, 15);
     closeTo(extent.maxY, 1070);
@@ -134,9 +134,9 @@ describe('fractional layout: derived rects match the design constants', () => {
 
     // 3 × 3 grid: tape (left column, middle row).
     const tape = tileById('tape');
-    closeTo(tape.x, 0.0489 * ROOM_W);
+    closeTo(tape.x, 0.0272 * ROOM_W);
     closeTo(tape.y, 0.2328 * ROOM_H);
-    closeTo(tape.w, 0.163 * ROOM_W);
+    closeTo(tape.w, 0.2065 * ROOM_W);
     closeTo(tape.h, 0.4009 * ROOM_H);
 
     // stack: centre column, bottom row.

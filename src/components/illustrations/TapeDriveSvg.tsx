@@ -45,52 +45,52 @@ export function TapeDriveSvg({ className }: IllustrationProps) {
   return (
     <svg
       className={['station-illustration', className].filter(Boolean).join(' ')}
-      viewBox="0 0 180 280"
+      viewBox="0 0 240 280"
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label="Tape drive"
       xmlns="http://www.w3.org/2000/svg"
     >
-      {/* Tall cream cabinet */}
-      <rect x="22" y="12" width="136" height="256" rx="16" fill={P.cream} stroke={P.midGrey} strokeWidth="2" />
+      {/* Wide cream cabinet */}
+      <rect x="12" y="12" width="216" height="256" rx="16" fill={P.cream} stroke={P.midGrey} strokeWidth="2" />
 
       {/* Dark charcoal head unit near the top (~top third) */}
-      <rect x="22" y="12" width="136" height="104" rx="16" fill={P.charcoal} />
+      <rect x="12" y="12" width="216" height="104" rx="16" fill={P.charcoal} />
       {/* square off the lower corners of the head unit so only the top is rounded */}
-      <rect x="22" y="78" width="136" height="38" fill={P.charcoal} />
+      <rect x="12" y="78" width="216" height="38" fill={P.charcoal} />
 
       {/* Thin latch bar above the reels */}
-      <rect x="40" y="26" width="100" height="8" rx="4" fill={P.midGrey} />
+      <rect x="44" y="24" width="152" height="8" rx="4" fill={P.midGrey} />
 
       {/* Reels — animatable group (one near-black, one tan, each a light hub) */}
       <g data-anim="tape-reels">
-        {/* left reel: near-black (each reel is its own group so it can spin) */}
         <g data-anim="reel" data-reel="left">
-          <circle cx="66" cy="66" r="26" fill={P.nearBlack} />
-          {reelSpokes(66, 66, 22, P.charcoal)}
-          <circle cx="66" cy="66" r="9" fill={P.cream} />
+          <circle cx="80" cy="64" r="30" fill={P.nearBlack} />
+          {reelSpokes(80, 64, 25, P.charcoal)}
+          <circle cx="80" cy="64" r="10" fill={P.cream} />
         </g>
-        {/* right reel: tan */}
         <g data-anim="reel" data-reel="right">
-          <circle cx="114" cy="66" r="26" fill={P.tan} />
-          {reelSpokes(114, 66, 22, P.midGrey)}
-          <circle cx="114" cy="66" r="9" fill={P.cream} />
+          <circle cx="160" cy="64" r="30" fill={P.tan} />
+          {reelSpokes(160, 64, 25, P.midGrey)}
+          <circle cx="160" cy="64" r="10" fill={P.cream} />
         </g>
       </g>
 
-      {/* Tan bar below the reels */}
-      <rect x="36" y="100" width="108" height="10" rx="5" fill={P.tan} />
+      {/* Tan bar below the reels (the read/write head) */}
+      <rect x="40" y="100" width="160" height="10" rx="5" fill={P.tan} />
 
-      {/* Vacuum-column channel (light cool-grey vertical channel) */}
-      <rect x="78" y="122" width="24" height="132" rx="8" fill={P.coolGrey} />
+      {/* Two vacuum columns (light cool-grey channels), one under each reel */}
+      <rect x="68" y="122" width="24" height="132" rx="8" fill={P.coolGrey} />
+      <rect x="148" y="122" width="24" height="132" rx="8" fill={P.coolGrey} />
 
-      {/* Vacuum-column tape stripe — animatable group (bold signature blue) */}
+      {/* Vacuum-column tape loops — animatable group (bold signature blue) */}
       <g data-anim="tape-vacuum">
-        <rect x="86" y="128" width="8" height="120" rx="4" fill={P.blue} />
+        <rect x="76" y="128" width="8" height="120" rx="4" fill={P.blue} />
+        <rect x="156" y="128" width="8" height="120" rx="4" fill={P.blue} />
       </g>
 
       {/* Cabinet base / plinth */}
-      <rect x="34" y="256" width="112" height="10" rx="5" fill={P.midGrey} />
+      <rect x="28" y="256" width="184" height="10" rx="5" fill={P.midGrey} />
     </svg>
   );
 }

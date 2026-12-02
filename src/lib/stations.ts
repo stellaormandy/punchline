@@ -129,7 +129,7 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'tape',
       label: 'Tape drive',
-      rect: { fx: 0.0489, fy: 0.2328, fw: 0.163, fh: 0.4009 },
+      rect: { fx: 0.0272, fy: 0.2328, fw: 0.2065, fh: 0.4009 },
     },
     {
       id: 'tapeStorage',
@@ -139,17 +139,17 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'printer',
       label: 'Printer',
-      rect: { fx: 0.4125, fy: 0.0129, fw: 0.1957, fh: 0.3103 },
+      rect: { fx: 0.4125, fy: 0.0129, fw: 0.1957, fh: 0.2845 },
     },
     {
       id: 'cpu',
       label: 'CPU',
-      rect: { fx: 0.4207, fy: 0.3405, fw: 0.1793, fh: 0.2931 },
+      rect: { fx: 0.3935, fy: 0.306, fw: 0.2337, fh: 0.3302 },
     },
     {
       id: 'cardOutput',
       label: 'Card output',
-      rect: { fx: 0.8478, fy: 0.4052, fw: 0.087, fh: 0.2241 },
+      rect: { fx: 0.837, fy: 0.3707, fw: 0.1467, fh: 0.2586 },
     },
     {
       id: 'stack',

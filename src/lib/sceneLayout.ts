@@ -25,10 +25,10 @@ import {
 /** Illustration viewBox sizes (width, height), one per station's SVG. */
 export const ART_ASPECT: Record<StationId, { w: number; h: number }> = {
   cpu: { w: 280, h: 150 },
-  tape: { w: 180, h: 280 },
+  tape: { w: 240, h: 280 },
   tapeStorage: { w: 220, h: 160 },
   printer: { w: 240, h: 180 },
-  cardOutput: { w: 200, h: 180 },
+  cardOutput: { w: 240, h: 180 },
   stack: { w: 200, h: 160 },
   reader: { w: 280, h: 150 },
   keypunch: { w: 220, h: 200 },
@@ -43,10 +43,10 @@ export const ART_ASPECT: Record<StationId, { w: number; h: number }> = {
  */
 export const ART_CONTENT: Record<StationId, [number, number, number, number]> = {
   cpu: [18, 22, 262, 126],
-  tape: [22, 12, 158, 268],
+  tape: [12, 12, 228, 268],
   tapeStorage: [16, 20, 204, 144],
   printer: [26, 18, 214, 164],
-  cardOutput: [28, 24, 172, 164],
+  cardOutput: [16, 22, 224, 164],
   stack: [31, 31, 178, 156],
   reader: [20, 20, 260, 130],
   keypunch: [20, 40, 200, 182],
@@ -354,7 +354,7 @@ export const HOME_REGION: ViewBox = (() => {
   const xs = SCENE.map((st) => st.occupied);
   const pts = arrowGeometry().flatMap((a) => a.points);
   const x0 = Math.min(...xs.map((r) => r.x), ...pts.map((p) => p.x)) - HOME_MARGIN;
-  const y0 = Math.min(...xs.map((r) => r.y), ...pts.map((p) => p.y)) - HOME_MARGIN;
+  const y0 = Math.min(...xs.map((r) => r.y), ...pts.map((p) => p.y)) - HOME_MARGIN * 2.5;
   const x1 = Math.max(...xs.map((r) => r.x + r.w), ...pts.map((p) => p.x)) + HOME_MARGIN;
   const y1 = Math.max(...xs.map((r) => r.y + r.h), ...pts.map((p) => p.y)) + HOME_MARGIN;
   // Keep the "punchline" title (the CPU) in the horizontal centre of the page.
@@ -513,7 +513,9 @@ function placeCallout(
     }
   };
 
-  const tryAll = (blockers: readonly TileRect[]) => {
+  let lineBlockers: readonly TileRect[] = [];
+  const tryAll = (blockers: readonly TileRect[], lines: readonly TileRect[] = []) => {
+    lineBlockers = lines;
     // Try nearby spots first: each step further out costs about as much as
     // sliding ~17 px sideways, so labels stay close and leaders stay straight.
     const step = h + CALLOUT_CLEAR;
@@ -526,14 +528,22 @@ function placeCallout(
     candidates.sort((a, b) => a.cost - b.cost);
     for (const { dist, nudge } of candidates) {
       const candidate = build(dist, nudge);
-      if (!blockers.some((b) => rectsOverlap(candidate.box, b))) return candidate;
+      if (blockers.some((b) => rectsOverlap(candidate.box, b))) continue;
+      // The leader line must not cut through names, arrows or other labels.
+      if (lineBlockers.some((b) => segmentHitsRect(anchor, candidate.elbow, b))) continue;
+      return candidate;
     }
     return null;
   };
 
   // First keep clear of the machine, other labels AND the flow arrows; if that
   // is impossible, at least keep clear of the machine and other labels.
-  return tryAll([machine, ...placed, ...avoid]) ?? tryAll([machine, ...placed]) ?? build(CALLOUT_LEADER);
+  return (
+    tryAll([machine, ...placed, ...avoid], [...placed, ...avoid]) ??
+    tryAll([machine, ...placed, ...avoid]) ??
+    tryAll([machine, ...placed]) ??
+    build(CALLOUT_LEADER)
+  );
 }
 
 /**

@@ -142,14 +142,14 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       {
         label: 'Punch unit',
         text: 'The computer punched results into blank cards automatically, no typing needed.',
-        point: { x: 100, y: 66 },
+        point: { x: 120, y: 66 },
         side: 'left',
       },
       {
         label: 'Output tray',
         text: 'New decks landed here, ready to be stored, sorted or sent somewhere else.',
-        point: { x: 100, y: 144 },
-        side: 'right',
+        point: { x: 120, y: 144 },
+        side: 'left',
       },
     ],
     howItWorked:
@@ -300,19 +300,19 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       {
         label: 'Reels',
         text: "One reel holds your data tape and can be taken off and stored. The other winds the tape onto the machine as it's read or written.",
-        point: { x: 66, y: 66 },
+        point: { x: 80, y: 64 },
         side: 'left',
       },
       {
         label: 'Read/write head',
         text: 'Where data is written as tiny magnetized spots. Each character is a stripe of dots across 7 tracks (6 for data, 1 to check for errors), a lot like a column on a card.',
-        point: { x: 140, y: 105 },
+        point: { x: 190, y: 105 },
         side: 'right',
       },
       {
         label: 'Vacuum column',
         text: 'A loop of tape hangs here, held by suction. It lets the tape start and stop instantly without snapping, which is why the reels jerk around in bursts.',
-        point: { x: 90, y: 190 },
+        point: { x: 164, y: 190 },
         side: 'right',
       },
     ],
