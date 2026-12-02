@@ -129,47 +129,47 @@ export const STATIONS: readonly StationDef[] = (
     {
       id: 'tape',
       label: 'Tape drive',
-      rect: { fx: 0.16, fy: 0.26, fw: 0.2, fh: 0.35 },
+      rect: { fx: 0.0489, fy: 0.2328, fw: 0.163, fh: 0.4009 },
     },
     {
       id: 'tapeStorage',
       label: 'Tape storage',
-      rect: { fx: 0.18, fy: 0.07, fw: 0.16, fh: 0.17 },
+      rect: { fx: 0.0489, fy: 0.0129, fw: 0.163, fh: 0.2069 },
     },
     {
       id: 'printer',
       label: 'Printer',
-      rect: { fx: 0.41, fy: 0.03, fw: 0.19, fh: 0.27 },
+      rect: { fx: 0.4125, fy: 0.0129, fw: 0.1957, fh: 0.3103 },
     },
     {
       id: 'cpu',
       label: 'CPU',
-      rect: { fx: 0.4, fy: 0.35, fw: 0.22, fh: 0.22 },
+      rect: { fx: 0.4207, fy: 0.3405, fw: 0.1793, fh: 0.2931 },
     },
     {
       id: 'cardOutput',
       label: 'Card output',
-      rect: { fx: 0.735, fy: 0.39, fw: 0.07, fh: 0.15 },
+      rect: { fx: 0.8478, fy: 0.4052, fw: 0.087, fh: 0.2241 },
     },
     {
       id: 'stack',
       label: 'Card stack',
-      rect: { fx: 0.455, fy: 0.63, fw: 0.11, fh: 0.24 },
+      rect: { fx: 0.4451, fy: 0.6379, fw: 0.1304, fh: 0.2845 },
     },
     {
       id: 'reader',
       label: 'Card reader',
-      rect: { fx: 0.66, fy: 0.04, fw: 0.22, fh: 0.29 },
+      rect: { fx: 0.7772, fy: 0.0345, fw: 0.2228, fh: 0.2586 },
     },
     {
       id: 'keypunch',
       label: 'Keypunch',
-      rect: { fx: 0.165, fy: 0.63, fw: 0.19, fh: 0.3 },
+      rect: { fx: 0.0326, fy: 0.6379, fw: 0.1957, fh: 0.2845 },
     },
     {
       id: 'sorter',
       label: 'Sorter',
-      rect: { fx: 0.66, fy: 0.62, fw: 0.22, fh: 0.24 },
+      rect: { fx: 0.7826, fy: 0.6379, fw: 0.2174, fh: 0.2845 },
     },
   ] as const
 ).map((s) => {

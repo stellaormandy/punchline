@@ -23,7 +23,7 @@ import './IntroSplash.css';
 
 /** Timeline (seconds). */
 const REEL_IN = 0.25;
-const ROLL = 1.15;
+const ROLL = 1.8;
 const HOLD = 0.35;
 const FADE = 0.45;
 
@@ -62,11 +62,12 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
   );
 
   // Same camera as the room's home view.
-  const viewBox = useMemo(() => {
+  const frame = useMemo(() => {
     const vw = typeof window !== 'undefined' ? window.innerWidth || 1440 : 1440;
     const vh = typeof window !== 'undefined' ? window.innerHeight || 900 : 900;
-    return viewBoxString(frameRegion(HOME_REGION, vw, vh));
+    return frameRegion(HOME_REGION, vw, vh);
   }, []);
+  const viewBox = viewBoxString(frame);
 
   const word = SCENE.find((s) => s.id === 'cpu')?.wordmarkPos ?? { x: 0, y: 0 };
 
@@ -117,10 +118,11 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
   // The tape lies on the "floor" just under the word, seen edge-on as a thin
   // black line. The reel sits on that line and rolls along it, left to right,
   // leaving the tape behind it; the letters appear above the tape as it passes.
-  const padX = box.h * 0.5;
   const lineY = word.y + box.h * 0.22;
-  const tape = { x: box.x - padX, w: box.w + padX * 2 };
   const reelR = box.h * 0.42;
+  // The tape runs the full width of the screen: the reel rolls in from off
+  // the left edge and out past the right edge, so no end of the line shows.
+  const tape = { x: frame.x - reelR * 3, w: frame.w + reelR * 6 };
   const reelCy = lineY - reelR;
   const startX = tape.x;
   const endX = tape.x + tape.w;

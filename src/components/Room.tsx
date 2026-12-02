@@ -23,7 +23,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, ExternalLink, Lightbulb } from 'lucide-react';
+import { ArrowLeft, ExternalLink, Landmark, Lightbulb } from 'lucide-react';
 import type { StationId } from '../lib/stations.js';
 import {
   HOME_REGION,
@@ -31,6 +31,7 @@ import {
   focusRegionWithCallouts,
   placeCalloutDetail,
   arrowRects,
+  nameRect,
   type CalloutDetailGeometry,
   frameRegion,
   layoutCallouts,
@@ -175,7 +176,7 @@ export function Room({ scene = SCENE }: RoomProps) {
     const c = callouts.find((x) => x.label === openCallout);
     const spec = focusedContent.callouts.find((x) => x.label === openCallout);
     if (!c || !spec) return null;
-    const machines = scene.map((st) => st.occupied);
+    const machines = [...scene.map((st) => st.occupied), ...scene.map(nameRect)];
     const soft = [
       ...callouts.filter((x) => x.label !== openCallout).map((x) => x.box),
       ...arrowRects(scene),
@@ -312,6 +313,23 @@ export function Room({ scene = SCENE }: RoomProps) {
           );
         })}
 
+        {/* "Start here" hint above the keypunch, in grey (home view only). */}
+        {(() => {
+          const kp = scene.find((st) => st.id === 'keypunch');
+          if (!kp) return null;
+          return (
+            <text
+              className="room__start"
+              data-testid="start-here"
+              x={kp.content.x + kp.content.w / 2}
+              y={kp.content.y - 14}
+              textAnchor="middle"
+            >
+              Start here
+            </text>
+          );
+        })()}
+
         {/* Callouts for the focused station: thin grey leader lines to the
             machine parts + short labels in light boxes. Inside the scene SVG so
             they move with the camera. Fade in on focus; static (shown at once)
@@ -361,6 +379,16 @@ export function Room({ scene = SCENE }: RoomProps) {
                 <strong>Fun fact:</strong> {focusedContent.funFact}
               </span>
             </p>
+
+            {/* Extra history from the Computer History Museum. */}
+            {focusedContent.history && (
+              <p className="room__panel-history" data-testid="panel-history">
+                <Landmark size={16} aria-hidden="true" />
+                <span>
+                  <strong>History:</strong> {focusedContent.history}
+                </span>
+              </p>
+            )}
 
             {/* Learn more at the Computer History Museum (new tab). */}
             <p className="room__panel-link">

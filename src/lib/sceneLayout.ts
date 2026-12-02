@@ -349,7 +349,7 @@ export interface ViewBox {
  * Home_View region: the whole room, every machine and its name fully on
  * screen, with a margin around the edge.
  */
-export const HOME_MARGIN = 50;
+export const HOME_MARGIN = 30;
 export const HOME_REGION: ViewBox = (() => {
   const xs = SCENE.map((st) => st.occupied);
   const pts = arrowGeometry().flatMap((a) => a.points);
@@ -550,6 +550,7 @@ export function layoutCallouts(
   avoid: readonly TileRect[] = [
     ...arrowRects(),
     ...SCENE.filter((st) => st.id !== layout.id).map((st) => st.occupied),
+    ...SCENE.map(nameRect),
   ],
 ): CalloutGeometry[] {
   // Avoid everything the station visibly occupies (art + label + wordmark),
@@ -638,6 +639,39 @@ export function wrapText(text: string, maxChars: number): string[] {
  * order: straight out, then nudged along the perpendicular axis, then the
  * other sides; the first clear spot wins.
  */
+/** True if the segment p→q passes through the inside of rect r. */
+export function segmentHitsRect(p: Point, q: Point, r: TileRect): boolean {
+  // Liang–Barsky clip against r shrunk by 1 px (touching an edge is fine).
+  const x0 = r.x + 1, x1 = r.x + r.w - 1, y0 = r.y + 1, y1 = r.y + r.h - 1;
+  if (x1 <= x0 || y1 <= y0) return false;
+  const dx = q.x - p.x, dy = q.y - p.y;
+  let t0 = 0, t1 = 1;
+  const checks: [number, number][] = [
+    [-dx, p.x - x0],
+    [dx, x1 - p.x],
+    [-dy, p.y - y0],
+    [dy, y1 - p.y],
+  ];
+  for (const [pp, qq] of checks) {
+    if (pp === 0) {
+      if (qq < 0) return false;
+    } else {
+      const t = qq / pp;
+      if (pp < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
+}
+
+/** Approximate box of a station's name (22 px, heavy, capitals), world px. */
+export const NAME_CHAR_W = 15.5;
+export function nameRect(layout: StationLayout): TileRect {
+  const w = layout.label.length * NAME_CHAR_W + 12;
+  return { x: layout.labelPos.x - w / 2, y: layout.labelPos.y - 22, w, h: 30 };
+}
+
 export function placeCalloutDetail(
   callout: CalloutGeometry,
   text: string,
@@ -706,10 +740,13 @@ export function placeCalloutDetail(
   // Passes from strictest to loosest: avoid machines + labels/arrows inside
   // the visible area; then machines only inside the visible area; then
   // machines + labels anywhere. Machines are never covered.
-  const passes: ((r: TileRect) => boolean)[] = [
-    (r) => inside(r) && ![...blockers, ...soft].some((b) => rectsOverlap(r, b, 8)),
-    (r) => inside(r) && !blockers.some((b) => rectsOverlap(r, b, 8)),
-    (r) => ![...blockers, ...soft].some((b) => rectsOverlap(r, b, 8)),
+  // The thin connector line never crosses a machine or a machine's name.
+  const lineClear = (c: { from: Point; to: Point }) => !blockers.some((b) => segmentHitsRect(c.from, c.to, b));
+  const passes: ((c: { box: TileRect; from: Point; to: Point }) => boolean)[] = [
+    (c) => inside(c.box) && lineClear(c) && ![...blockers, ...soft].some((b) => rectsOverlap(c.box, b, 8)),
+    (c) => inside(c.box) && lineClear(c) && !blockers.some((b) => rectsOverlap(c.box, b, 8)),
+    (c) => lineClear(c) && ![...blockers, ...soft].some((b) => rectsOverlap(c.box, b, 8)),
+    (c) => inside(c.box) && !blockers.some((b) => rectsOverlap(c.box, b, 8)),
   ];
   for (const clear of passes) {
     // Prefer the full width; narrow the box (more lines) if there is no room.
@@ -718,7 +755,7 @@ export function placeCalloutDetail(
       for (const side of order) {
         for (const n of nudges) {
           const c = place(side, n, w, h);
-          if (clear(c.box)) return { label: callout.label, lines, ...c };
+          if (clear(c)) return { label: callout.label, lines, ...c };
         }
       }
     }

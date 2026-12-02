@@ -1267,7 +1267,9 @@
 .room__label {
   font-family: inherit;
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
   fill: #1c1c1e;
   pointer-events: none;
   /* Machine names stay hidden until the machine is opened. */
@@ -1291,9 +1293,23 @@
 }
 
 .room__label--cpu {
-  font-size: 18px;
-  letter-spacing: 0.18em;
-  fill: #1d49a7;
+  /* Same as every other machine name. */
+}
+
+/* "Start here" hint above the keypunch (home view only). */
+.room__start {
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  fill: #a1a1a6;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.room:not([data-focused="none"]) .room__start {
+  opacity: 0;
 }
 
 .room__wordmark {
@@ -1341,6 +1357,7 @@
   font-size: 1.5rem;
   font-weight: 800;
   letter-spacing: -0.02em;
+  text-transform: uppercase;
   color: #1c1c1e;
 }
 
@@ -2055,4 +2072,24 @@
 .card-stack .station-panel__card-wrap {
   min-height: 0;
   padding-bottom: 0;
+}
+
+/* Extra history note from the Computer History Museum. */
+.room__panel-history {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f2f2f5;
+  color: #3a3a3c;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.room__panel-history svg {
+  flex: none;
+  margin-top: 2px;
+  color: #6e6e73;
 }

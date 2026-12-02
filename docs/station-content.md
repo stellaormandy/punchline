@@ -230,3 +230,14 @@ Each callout's leader line ends at a point on the machine drawing. Points are in
 - 13 pockets, one column per pass, radix sort: sorter operating manuals (CHM 1401 site) and references.
 - 40 million cards onto several hundred tapes (first 1401 customer): ibm-1401.info (CHM 1401 volunteer site).
 - Tape still used today for its low cost, portability and offline capacity: CHM Revolution "Magnetic Tape".
+
+## History notes (from CHM "The Punched Card's Pedigree")
+
+Source: https://www.computerhistory.org/revolution/punched-cards/2/4 (reworded, no brand names). Shown in each panel under the fun fact.
+
+- CPU: Hollerith's 1890 census machines; cards were the main data storage for about 80 years.
+- Card reader: Jacquard loom (1801), player pianos, Babbage's Analytical Engine card reader.
+- Card stack: no worldwide card standard; 21–80 columns; rectangular holes on 80-column cards in 1928; 96-column card in the 1970s.
+- Keypunch: punching was treated as clerical "women's work"; most operators were women.
+- Sorter: machines were usually rented monthly, repairs included.
+- Tape storage: motorized "tub files"; replacing them was a goal of the first disk drive.

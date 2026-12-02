@@ -103,12 +103,12 @@ describe('fractional layout: derived rects match the design constants', () => {
     expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tol);
   };
 
-  it('layoutExtent equals { minX: 294.4, maxX: 1619.2, minY: 34.8, maxY: 1078.8 }', () => {
+  it('layoutExtent equals { minX: 60, maxX: 1840, minY: 15, maxY: 1070 }', () => {
     const extent = layoutExtent(STATIONS);
-    closeTo(extent.minX, 294.4);
-    closeTo(extent.maxX, 1619.2);
-    closeTo(extent.minY, 34.8);
-    closeTo(extent.maxY, 1078.8);
+    closeTo(extent.minX, 60);
+    closeTo(extent.maxX, 1840);
+    closeTo(extent.minY, 15);
+    closeTo(extent.maxY, 1070);
   });
 
   it('exposes CPU_POS as the CPU tile center', () => {
@@ -134,24 +134,24 @@ describe('fractional layout: derived rects match the design constants', () => {
 
     // 3 × 3 grid: tape (left column, middle row).
     const tape = tileById('tape');
-    closeTo(tape.x, 0.16 * ROOM_W);
-    closeTo(tape.y, 0.26 * ROOM_H);
-    closeTo(tape.w, 0.2 * ROOM_W);
-    closeTo(tape.h, 0.35 * ROOM_H);
+    closeTo(tape.x, 0.0489 * ROOM_W);
+    closeTo(tape.y, 0.2328 * ROOM_H);
+    closeTo(tape.w, 0.163 * ROOM_W);
+    closeTo(tape.h, 0.4009 * ROOM_H);
 
     // stack: centre column, bottom row.
     const stack = tileById('stack');
-    closeTo(stack.x, 0.455 * ROOM_W);
-    closeTo(stack.y, 0.63 * ROOM_H);
-    closeTo(stack.w, 0.11 * ROOM_W);
-    closeTo(stack.h, 0.24 * ROOM_H);
+    closeTo(stack.x, 0.4451 * ROOM_W);
+    closeTo(stack.y, 0.6379 * ROOM_H);
+    closeTo(stack.w, 0.1304 * ROOM_W);
+    closeTo(stack.h, 0.2845 * ROOM_H);
 
     // sorter: right column, bottom row.
     const sorter = tileById('sorter');
-    closeTo(sorter.x, 0.66 * ROOM_W);
-    closeTo(sorter.y, 0.62 * ROOM_H);
-    closeTo(sorter.w, 0.22 * ROOM_W);
-    closeTo(sorter.h, 0.24 * ROOM_H);
+    closeTo(sorter.x, 0.7826 * ROOM_W);
+    closeTo(sorter.y, 0.6379 * ROOM_H);
+    closeTo(sorter.w, 0.2174 * ROOM_W);
+    closeTo(sorter.h, 0.2845 * ROOM_H);
   });
 });
 

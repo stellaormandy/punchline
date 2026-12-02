@@ -44,6 +44,9 @@ export interface StationContent {
   howItWorked: string;
   /** Fun fact (verbatim from the doc). */
   funFact: string;
+  /** Extra history from the Computer History Museum ("The Punched Card's
+   *  Pedigree"), reworded, no brand names. */
+  history?: string;
   /** "Learn more" link to the Computer History Museum. */
   learnMore: { label: string; url: string };
   /** Interaction summary (verbatim from the doc). */
@@ -53,6 +56,11 @@ export interface StationContent {
 const CHM_1401 = {
   label: 'About the Computer History Museum’s 1401 machines',
   url: 'https://computerhistory.org/blog/about-the-computer-history-museums-ibm-1401-machines/',
+} as const;
+
+const CHM_PEDIGREE = {
+  label: 'The Punched Card’s Pedigree — Computer History Museum',
+  url: 'https://www.computerhistory.org/revolution/punched-cards/2/4',
 } as const;
 
 const CHM_PUNCHED_CARDS = {
@@ -87,6 +95,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       'The processor did arithmetic, made decisions and copied or compared data, one instruction at a time. Its program was loaded from punched cards or tape, then it pulled in data from the card reader or tape drives and sent results to the printer, the card punch or back to tape.',
     funFact:
       'The smallest version had about 1,400 characters of memory, roughly the length of a short email.',
+    history:
+      'Herman Hollerith’s machines for the 1890 U.S. census proved punched cards could handle huge jobs. Cards then stayed the main way to store data for about 80 years.',
     learnMore: {
       label: 'Demo Lab — Computer History Museum',
       url: 'https://ibm1401.computerhistory.org',
@@ -120,6 +130,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       "The reader turned holes into electrical signals and sent them to the CPU's memory. A single deck could be hundreds or thousands of cards, fed through at hundreds of cards a minute.",
     funFact:
       'If a card was bent or torn, it could jam the reader. Operators learned to flatten damaged cards and re-punch them.',
+    history:
+      'Reading holes is older than computers. In 1801 the Jacquard loom wove fabric from patterns punched into cards tied together with ribbon, player pianos played tunes from holes in paper rolls, and Charles Babbage’s never-built Analytical Engine was designed with a card reader.',
     learnMore: CHM_1401,
     interaction:
       "Insert a deck (pick one from the Card stack, or upload a friend's deck image). Watch it read column by column as the message types out.",
@@ -174,7 +186,9 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       "Punched cards were how data was stored and moved for decades. Each card held one line of up to 80 characters, so a big program or a company's records could fill boxes and boxes of cards.",
     funFact:
       'One famous stack of 62,500 punched cards held about 5 MB, roughly the size of one photo on your phone today.',
-    learnMore: CHM_PUNCHED_CARDS,
+    history:
+      'There was no worldwide standard card. Each column held one digit or letter, but makers used different card sizes, column counts (from 21 up to 80) and hole shapes. Rectangular holes on 80-column cards arrived in 1928, and a 96-column card with tiny round holes came in the 1970s.',
+    learnMore: CHM_PEDIGREE,
     interaction:
       'Flip through your decks. Select one to send, delete, sort, print, or feed back into the Card reader.',
   },
@@ -209,6 +223,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
     howItWorked:
       'Keypunch operators, mostly women, typed data onto cards at desks, often in large rooms full of keypunches. The keypunch worked on its own, with no computer attached. Finished decks were carried to the computer room.',
     funFact: 'Skilled operators kept up about 200 cards an hour, all day long.',
+    history:
+      'Punching cards was treated as clerical work, which at the time was seen as “women’s work,” so most keypunch operators were women.',
     learnMore: CHM_PUNCHED_CARDS,
     interaction:
       'Type a message and press "Punch it". Each card slides along the track as its holes are punched. The finished deck goes to the Card stack.',
@@ -239,6 +255,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       'The sorter could only look at one column per pass. To sort by a longer value, operators sorted on the last column first, gathered the pockets back up in order, and ran the deck through again for each column. Programmers now call this a radix sort.',
     funFact:
       'Once computers had tape drives, they could sort data electronically, and machines like this slowly disappeared.',
+    history:
+      'Businesses usually rented card machines by the month instead of buying them, and the monthly fee included repairs.',
     learnMore: {
       label: 'Punched Cards and the Computer Age — Computer History Museum',
       url: 'https://www.computerhistory.org/revolution/punched-cards/2/211',
@@ -329,6 +347,8 @@ export const STATION_CONTENT: Record<StationId, StationContent> = {
       'Tapes were taken off the drive and filed on racks, sometimes for years, each reel labelled by hand. When a job needed old data, an operator found the right reel and mounted it back on a drive.',
     funFact:
       "Tape is still used today for long-term backups because it's cheap, portable and lasts a long time.",
+    history:
+      'Before tape and disks, office clerks pulled cards out of motorized “tub files.” Getting rid of the tub file was one goal of the world’s first disk drive.',
     learnMore: {
       label: 'Storing Information — Computer History Museum',
       url: 'https://www.computerhistory.org/revolution/memory-storage/8/257',
