@@ -266,41 +266,29 @@ function routeFor(
       ];
     }
     case 'columnGap': {
-      // Phone layout: route keypunch (bottom-left) up into the gap above the
-      // two machine columns, across to the midline between the left and right
-      // columns, then into the left edge of `to` (the card stack). All edges
-      // are derived from the passed scene at route time, never hard-coded.
-      const fromCx = from.x + from.w / 2;
-      const toCx = to.x + to.w / 2;
-      const toCy = to.y + to.h / 2;
-
-      // Partition the scene's occupied rects into a left column (centers left
-      // of `to`) and a right column (centers at/right of `to`), excluding the
-      // `from` and `to` rects themselves, and take the midpoint of the gap
-      // between the left column's right edge and the right column's left edge.
-      const isEndpoint = (st: StationLayout) =>
-        (st.occupied.x === from.x && st.occupied.y === from.y) ||
-        (st.occupied.x === to.x && st.occupied.y === to.y);
-      const others = scene.filter((st) => !isEndpoint(st));
-      const centerX = (r: TileRect) => r.x + r.w / 2;
-      const leftCol = others.filter((st) => centerX(st.occupied) < toCx);
-      const rightCol = others.filter((st) => centerX(st.occupied) >= toCx);
-      const leftRight = leftCol.length
-        ? Math.max(...leftCol.map((st) => st.occupied.x + st.occupied.w))
-        : from.x + from.w;
-      const rightLeft = rightCol.length
-        ? Math.min(...rightCol.map((st) => st.occupied.x))
-        : to.x;
-      const midX = (leftRight + rightLeft) / 2;
-
-      // Run up into the gap above both columns' content, clear of machines.
-      const gapY = Math.min(from.y, to.y) - ARROW_GAP;
+      // Phone layout: out of the right side of `from` near its top, up the
+      // gap between the two columns, then into the left side of `to`.
+      const gapX = (from.x + from.w + to.x) / 2;
+      const y0 = from.y + Math.min(30, from.h * 0.2);
+      const y1 = to.y + to.h / 2;
       return [
-        { x: fromCx, y: from.y - ARROW_GAP },
-        { x: fromCx, y: gapY },
-        { x: midX, y: gapY },
-        { x: midX, y: toCy },
-        { x: to.x - ARROW_GAP, y: toCy },
+        { x: from.x + from.w + ARROW_GAP, y: y0 },
+        { x: gapX, y: y0 },
+        { x: gapX, y: y1 },
+        { x: to.x - ARROW_GAP, y: y1 },
+      ];
+    }
+    case 'rightEdge': {
+      // Out of the right side of `from`, up (or down) the outside right edge
+      // of the room, and into the right side of `to`.
+      const right = Math.max(...scene.map((st) => st.occupied.x + st.occupied.w)) + AROUND_CLEAR;
+      const ay = from.y + from.h / 2;
+      const by = to.y + to.h / 2;
+      return [
+        { x: from.x + from.w + ARROW_GAP, y: ay },
+        { x: right, y: ay },
+        { x: right, y: by },
+        { x: to.x + to.w + ARROW_GAP, y: by },
       ];
     }
     default:
@@ -403,13 +391,15 @@ export const HOME_MARGIN = 30;
 export function homeRegion(
   scene: readonly StationLayout[] = SCENE,
   arrows: readonly FlowArrow[] = FLOW_ARROWS,
+  /** Extra room above and below (world px), e.g. for the phone's corner buttons. */
+  extra: { top?: number; bottom?: number } = {},
 ): ViewBox {
   const xs = scene.map((st) => st.occupied);
   const pts = arrowGeometry(scene, arrows).flatMap((a) => a.points);
   const x0 = Math.min(...xs.map((r) => r.x), ...pts.map((p) => p.x)) - HOME_MARGIN;
-  const y0 = Math.min(...xs.map((r) => r.y), ...pts.map((p) => p.y)) - HOME_MARGIN * 2.5;
+  const y0 = Math.min(...xs.map((r) => r.y), ...pts.map((p) => p.y)) - HOME_MARGIN * 2.5 - (extra.top ?? 0);
   const x1 = Math.max(...xs.map((r) => r.x + r.w), ...pts.map((p) => p.x)) + HOME_MARGIN;
-  const y1 = Math.max(...xs.map((r) => r.y + r.h), ...pts.map((p) => p.y)) + HOME_MARGIN;
+  const y1 = Math.max(...xs.map((r) => r.y + r.h), ...pts.map((p) => p.y)) + HOME_MARGIN + (extra.bottom ?? 0);
   // Keep the "punchline" title (the CPU) in the horizontal centre of the page.
   const cpu = scene.find((st) => st.id === 'cpu')!.occupied;
   const cx = cpu.x + cpu.w / 2;
@@ -420,7 +410,9 @@ export function homeRegion(
 export const HOME_REGION: ViewBox = homeRegion(SCENE);
 
 /** Home_View region for the phone arrangement. */
-export const HOME_REGION_MOBILE: ViewBox = homeRegion(SCENE_MOBILE, FLOW_ARROWS_MOBILE);
+/** Phone: leave room for the corner buttons (top) and the watermark (bottom). */
+export const MOBILE_HOME_EXTRA = { top: 110, bottom: 90 };
+export const HOME_REGION_MOBILE: ViewBox = homeRegion(SCENE_MOBILE, FLOW_ARROWS_MOBILE, MOBILE_HOME_EXTRA);
 
 /**
  * Compute a viewBox with the SAME aspect ratio as the screen (so nothing is
@@ -495,6 +487,22 @@ export interface CalloutGeometry {
 const CALLOUT_CHAR_W = 5.5;
 const CALLOUT_PAD_X = 8;
 const CALLOUT_BOX_H = 18;
+
+/**
+ * Text scale for callout labels and their subtext (1 on desktop). Phones use
+ * a larger scale so labels stay readable once the camera has zoomed in.
+ * Set only for the duration of a layout call via `withTextScale`.
+ */
+let TEXT_K = 1;
+export function withTextScale<T>(k: number, fn: () => T): T {
+  const prev = TEXT_K;
+  TEXT_K = k;
+  try {
+    return fn();
+  } finally {
+    TEXT_K = prev;
+  }
+}
 /** Length of the leader line between the machine and the label box. */
 const CALLOUT_LEADER = 26;
 /** Keep boxes this far apart and this far from the machine (world px). */
@@ -504,7 +512,7 @@ const CALLOUT_CLEAR = 8;
 export const CALLOUT_MARKER_W = 0;
 
 function calloutBoxWidth(label: string): number {
-  return Math.round(label.length * CALLOUT_CHAR_W + CALLOUT_PAD_X * 2 + CALLOUT_MARKER_W);
+  return Math.round((label.length * CALLOUT_CHAR_W + CALLOUT_PAD_X * 2) * TEXT_K + CALLOUT_MARKER_W);
 }
 
 /**
@@ -544,7 +552,7 @@ function placeCallout(
   avoid: readonly TileRect[] = [],
 ): { box: TileRect; elbow: Point } {
   const w = calloutBoxWidth(spec.label);
-  const h = CALLOUT_BOX_H;
+  const h = CALLOUT_BOX_H * TEXT_K;
 
   // Base position: the box sits one leader-length off the anchor on `side`,
   // centered across the leader; `nudge` slides it sideways (the leader then
@@ -580,7 +588,7 @@ function placeCallout(
     const candidates: { dist: number; nudge: number; cost: number }[] = [];
     for (let i = 0; i < 8; i++) {
       for (const nudge of [0, 20, -20, 40, -40, 60, -60, 80, -80]) {
-        candidates.push({ dist: CALLOUT_LEADER + i * step, nudge, cost: i * step + Math.abs(nudge) * 1.5 });
+        candidates.push({ dist: CALLOUT_LEADER * TEXT_K + i * step, nudge, cost: i * step + Math.abs(nudge) * 1.5 });
       }
     }
     candidates.sort((a, b) => a.cost - b.cost);
@@ -600,7 +608,7 @@ function placeCallout(
     tryAll([machine, ...placed, ...avoid], [...placed, ...avoid]) ??
     tryAll([machine, ...placed, ...avoid]) ??
     tryAll([machine, ...placed]) ??
-    build(CALLOUT_LEADER)
+    build(CALLOUT_LEADER * TEXT_K)
   );
 }
 
@@ -781,8 +789,8 @@ export function placeCalloutDetail(
   )[callout.side];
 
   const sizeFor = (w: number) => {
-    const lines = wrapText(text, Math.floor((w - DETAIL_PAD * 2) / DETAIL_CHAR_W));
-    return { lines, h: DETAIL_PAD * 2 + Math.max(1, lines.length) * DETAIL_LINE_H };
+    const lines = wrapText(text, Math.floor((w - DETAIL_PAD * 2 * TEXT_K) / (DETAIL_CHAR_W * TEXT_K)));
+    return { lines, h: (DETAIL_PAD * 2 + Math.max(1, lines.length) * DETAIL_LINE_H) * TEXT_K };
   };
 
   const place = (
@@ -793,22 +801,22 @@ export function placeCalloutDetail(
   ): { box: TileRect; from: Point; to: Point } => {
     switch (side) {
       case 'left': {
-        const box = { x: lb.x - DETAIL_GAP - w, y: lcy - h / 2 + nudge, w, h };
+        const box = { x: lb.x - DETAIL_GAP * TEXT_K - w, y: lcy - h / 2 + nudge, w, h };
         const ty = clamp(lcy, box.y + 8, box.y + h - 8);
         return { box, from: { x: lb.x, y: lcy }, to: { x: box.x + w, y: ty } };
       }
       case 'right': {
-        const box = { x: lb.x + lb.w + DETAIL_GAP, y: lcy - h / 2 + nudge, w, h };
+        const box = { x: lb.x + lb.w + DETAIL_GAP * TEXT_K, y: lcy - h / 2 + nudge, w, h };
         const ty = clamp(lcy, box.y + 8, box.y + h - 8);
         return { box, from: { x: lb.x + lb.w, y: lcy }, to: { x: box.x, y: ty } };
       }
       case 'top': {
-        const box = { x: lcx - w / 2 + nudge, y: lb.y - DETAIL_GAP - h, w, h };
+        const box = { x: lcx - w / 2 + nudge, y: lb.y - DETAIL_GAP * TEXT_K - h, w, h };
         const tx = clamp(lcx, box.x + 8, box.x + w - 8);
         return { box, from: { x: lcx, y: lb.y }, to: { x: tx, y: box.y + h } };
       }
       case 'bottom': {
-        const box = { x: lcx - w / 2 + nudge, y: lb.y + lb.h + DETAIL_GAP, w, h };
+        const box = { x: lcx - w / 2 + nudge, y: lb.y + lb.h + DETAIL_GAP * TEXT_K, w, h };
         const tx = clamp(lcx, box.x + 8, box.x + w - 8);
         return { box, from: { x: lcx, y: lb.y + lb.h }, to: { x: tx, y: box.y } };
       }
@@ -832,7 +840,7 @@ export function placeCalloutDetail(
   ];
   for (const clear of passes) {
     // Prefer the full width; narrow the box (more lines) if there is no room.
-    for (const w of [DETAIL_W, 125, 105]) {
+    for (const w of [DETAIL_W, 125, 105].map((x) => x * TEXT_K)) {
       const { lines, h } = sizeFor(w);
       for (const side of order) {
         for (const n of nudges) {
@@ -842,8 +850,8 @@ export function placeCalloutDetail(
       }
     }
   }
-  const { lines, h } = sizeFor(DETAIL_W);
-  return { label: callout.label, lines, ...place(order[0]!, 0, DETAIL_W, h) };
+  const { lines, h } = sizeFor(DETAIL_W * TEXT_K);
+  return { label: callout.label, lines, ...place(order[0]!, 0, DETAIL_W * TEXT_K, h) };
 }
 
 /** Grow a framing region so it also contains `extra` rects (with padding). */

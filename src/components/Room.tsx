@@ -30,6 +30,8 @@ import { FLOW_ARROWS, FLOW_ARROWS_MOBILE, type FlowArrow, type StationId } from 
 import {
   SCENE,
   SCENE_MOBILE,
+  MOBILE_HOME_EXTRA,
+  withTextScale,
   homeRegion,
   calloutAvoid,
   focusRegionWithCallouts,
@@ -278,6 +280,8 @@ export function Room({ scene, titleReady = true }: RoomProps) {
   // The active room arrangement: an injected scene (tests) always wins; else
   // the phone layout below the breakpoint, the desktop layout above it.
   const activeScene = scene ?? (isMobile ? SCENE_MOBILE : SCENE);
+  // Phones zoom further in, so callout labels and subtext are drawn larger.
+  const textK = isMobile ? 1.7 : 1;
   const activeArrowGraph = isMobile ? FLOW_ARROWS_MOBILE : FLOW_ARROWS;
 
   const focused = focusedId ? sceneFor(focusedId, activeScene) : null;
@@ -287,12 +291,10 @@ export function Room({ scene, titleReady = true }: RoomProps) {
   // label box overlaps the machine, its name, or another label box.
   const callouts = useMemo<CalloutGeometry[]>(() => {
     if (!focused || !focusedContent) return [];
-    return layoutCallouts(
-      focused,
-      focusedContent.callouts,
-      calloutAvoid(focused, activeScene, activeArrowGraph),
+    return withTextScale(textK, () =>
+      layoutCallouts(focused, focusedContent.callouts, calloutAvoid(focused, activeScene, activeArrowGraph)),
     );
-  }, [focused, focusedContent, activeScene, activeArrowGraph]);
+  }, [focused, focusedContent, activeScene, activeArrowGraph, textK]);
 
   // Which callout's "more info" box is open (one at a time). Closed whenever
   // the focused machine changes.
@@ -303,7 +305,8 @@ export function Room({ scene, titleReady = true }: RoomProps) {
   // the machine AND all its callouts (and any open detail box), so nothing is
   // cut off.
   const viewBox = useMemo(() => {
-    if (focusedId === null) return frameRegion(homeRegion(activeScene, activeArrowGraph), size.w, size.h);
+    if (focusedId === null)
+      return frameRegion(homeRegion(activeScene, activeArrowGraph, isMobile ? MOBILE_HOME_EXTRA : {}), size.w, size.h);
     const region = focusRegionWithCallouts(focusedId, callouts, activeScene);
     if (isMobile) {
       const sheet = Math.round(size.h * 0.58);
@@ -340,8 +343,8 @@ export function Room({ scene, titleReady = true }: RoomProps) {
     ];
     const pad = 12;
     const area = { x: visible.x + pad, y: visible.y + pad, w: visible.w - pad * 2, h: visible.h - pad * 2 };
-    return placeCalloutDetail(c, spec.text, machines, area, soft);
-  }, [openCallout, focusedContent, callouts, activeScene, activeArrowGraph, visible]);
+    return withTextScale(textK, () => placeCalloutDetail(c, spec.text, machines, area, soft));
+  }, [openCallout, focusedContent, callouts, activeScene, activeArrowGraph, visible, textK]);
 
   const openStation = useCallback((id: StationId) => setFocusedId(id), [setFocusedId]);
   const goHome = useCallback(() => setFocusedId(null), [setFocusedId]);
@@ -559,6 +562,7 @@ export function Room({ scene, titleReady = true }: RoomProps) {
             openLabel={openCallout}
             onToggle={(label) => setOpenCallout((cur) => (cur === label ? null : label))}
             detail={detail}
+            textK={textK}
           />
         )}
       </motion.svg>
@@ -666,7 +670,9 @@ function CalloutLayer({
   openLabel,
   onToggle,
   detail,
+  textK = 1,
 }: {
+  textK?: number;
   callouts: CalloutGeometry[];
   reducedMotion: boolean;
   explanations: Record<string, string>;
@@ -706,9 +712,9 @@ function CalloutLayer({
             height={detail.box.h}
             rx={7}
           />
-          <text className="room__detail-text" x={detail.box.x + 7} y={detail.box.y + 7} aria-hidden="true">
+          <text className="room__detail-text" x={detail.box.x + 7 * textK} y={detail.box.y + 7 * textK} aria-hidden="true">
             {detail.lines.map((line, i) => (
-              <tspan key={i} x={detail.box.x + 7} dy={i === 0 ? 9 : DETAIL_LINE_H}>
+              <tspan key={i} x={detail.box.x + 7 * textK} dy={(i === 0 ? 9 : DETAIL_LINE_H) * textK}>
                 {line}
               </tspan>
             ))}

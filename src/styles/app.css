@@ -2442,3 +2442,13 @@
   font-size: 0.85rem;
   font-weight: 600;
 }
+
+/* Phones zoom further in, so callout labels and subtext are drawn larger
+   (matches the 1.7× text scale used for their layout). */
+.room--mobile .room__callout-text {
+  font-size: 17px;
+}
+
+.room--mobile .room__detail-text {
+  font-size: 14.5px;
+}

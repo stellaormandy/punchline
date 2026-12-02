@@ -245,7 +245,7 @@ export interface FlowArrow {
    *   columns, across to the midline between them, and into `to`'s left edge
    *   (phone layout: the keypunch→stack connector).
    */
-  route?: 'aroundRight' | 'rightThenUp' | 'downThenAcross' | 'columnGap';
+  route?: 'aroundRight' | 'rightThenUp' | 'downThenAcross' | 'columnGap' | 'rightEdge';
 }
 
 /**
@@ -292,47 +292,47 @@ export const STATIONS_MOBILE: readonly StationDef[] = (
     {
       id: 'printer',
       label: 'Printer',
-      rect: { fx: 0.07, fy: 0.04, fw: 0.3, fh: 0.18 },
+      rect: { fx: 0.0054, fy: 0.0, fw: 0.2228, fh: 0.3026 },
     },
     {
       id: 'cpu',
       label: 'CPU',
-      rect: { fx: 0.355, fy: 0.26, fw: 0.29, fh: 0.18 },
+      rect: { fx: 0.1304, fy: 0.3328, fw: 0.2283, fh: 0.3732 },
     },
     {
       id: 'tape',
       label: 'Tape drive',
-      rect: { fx: 0.07, fy: 0.48, fw: 0.3, fh: 0.2 },
+      rect: { fx: 0.0054, fy: 0.7363, fw: 0.2228, fh: 0.3328 },
     },
     {
       id: 'tapeStorage',
       label: 'Tape storage',
-      rect: { fx: 0.07, fy: 0.72, fw: 0.3, fh: 0.15 },
+      rect: { fx: 0.0054, fy: 1.1095, fw: 0.2228, fh: 0.232 },
     },
     {
       id: 'reader',
       label: 'Card reader',
-      rect: { fx: 0.62, fy: 0.04, fw: 0.31, fh: 0.17 },
+      rect: { fx: 0.2609, fy: 0.0303, fw: 0.2228, fh: 0.2622 },
     },
     {
       id: 'cardOutput',
       label: 'Card output',
-      rect: { fx: 0.62, fy: 0.26, fw: 0.29, fh: 0.18 },
+      rect: { fx: 0.2609, fy: 0.7766, fw: 0.2228, fh: 0.2522 },
     },
     {
       id: 'stack',
       label: 'Card stack',
-      rect: { fx: 0.62, fy: 0.48, fw: 0.26, fh: 0.2 },
+      rect: { fx: 0.2609, fy: 1.0792, fw: 0.2228, fh: 0.3026 },
     },
     {
       id: 'sorter',
       label: 'Sorter',
-      rect: { fx: 0.62, fy: 0.72, fw: 0.31, fh: 0.18 },
+      rect: { fx: 0.2609, fy: 1.4322, fw: 0.2228, fh: 0.2925 },
     },
     {
       id: 'keypunch',
       label: 'Keypunch',
-      rect: { fx: 0.33, fy: 0.9, fw: 0.34, fh: 0.09 },
+      rect: { fx: 0.0054, fy: 1.4121, fw: 0.2228, fh: 0.3228 },
     },
   ] as const
 ).map((s) => {
@@ -347,5 +347,9 @@ export const STATIONS_MOBILE: readonly StationDef[] = (
 export const FLOW_ARROWS_MOBILE: readonly FlowArrow[] = FLOW_ARROWS.map((a) => {
   if (a.from === 'keypunch' && a.to === 'stack') return { ...a, route: 'columnGap' };
   if (a.from === 'cardOutput' && a.to === 'stack') return { ...a, route: undefined };
+  // Phone: the dotted stack ⇢ reader runs up the outside right edge.
+  if (a.from === 'stack' && a.to === 'reader') return { ...a, route: 'rightEdge' };
+  // On phones the CPU sits between the columns, so CPU ↔ reader is straight.
+  if (a.from === 'cpu' && a.to === 'reader') return { ...a, route: undefined };
   return a;
 });
