@@ -144,8 +144,8 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
   // leaving the tape behind it; the letters appear above the tape as it passes.
   const lineY = word.y + box.h * 0.22;
   const reelR = box.h * 0.42;
-  // The tape runs a little past each end of the word; its ends fade out
-  // softly so there's no hard end to the line.
+  // The tape runs a little past each end of the word: a clean solid line with
+  // rounded ends; the reel comes to rest on its right end.
   const padX = box.h * 0.6;
   const tape = { x: box.x - padX, w: box.w + padX * 2 };
   const reelCy = lineY - reelR;
@@ -173,12 +173,6 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
         height="100%"
       >
         <defs>
-          <linearGradient id="intro-tape-fade" x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" stopColor={TAPE_LINE} stopOpacity="0" />
-            <stop offset="0.12" stopColor={TAPE_LINE} stopOpacity="1" />
-            <stop offset="0.88" stopColor={TAPE_LINE} stopOpacity="1" />
-            <stop offset="1" stopColor={TAPE_LINE} stopOpacity="0" />
-          </linearGradient>
           <clipPath id="intro-reveal">
             <motion.rect
               x={startX}
@@ -199,7 +193,7 @@ export function IntroSplash({ onDone, onFadeStart }: IntroSplashProps) {
             width={tape.w}
             height={TAPE_THICK}
             rx={TAPE_THICK / 2}
-            fill="url(#intro-tape-fade)"
+            fill={TAPE_LINE}
             initial={{ opacity: 1 }}
             animate={{ opacity: phase === 'fade' ? 0 : 1 }}
             transition={{ duration: FADE * 0.6 }}
