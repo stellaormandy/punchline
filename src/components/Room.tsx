@@ -116,6 +116,9 @@ function tourHintY(
   return candidates.find((y) => !hit(y)) ?? candidates[0]!;
 }
 
+/** Gap between machines waking up after the intro (ms). */
+const WAKE_STEP_MS = 95;
+
 /** Order of machines along the data path (arrow keys move along it). */
 export const FLOW_ORDER: readonly StationId[] = [
   'keypunch',
@@ -205,6 +208,9 @@ export interface RoomProps {
   /** False while the intro covers the room; when it turns true the title's
    *  letters pop in one by one. Defaults to true (title shown at once). */
   titleReady?: boolean;
+  /** False while the intro covers the room; when it turns true the machines
+   *  wake up one by one along the data path. Defaults to true (all shown). */
+  awake?: boolean;
 }
 
 /**
@@ -272,7 +278,23 @@ function Wordmark({ x, y, ready }: { x: number; y: number; ready: boolean }) {
   );
 }
 
-export function Room({ scene, titleReady = true }: RoomProps) {
+export function Room({ scene, titleReady = true, awake = true }: RoomProps) {
+  // Wake-up sequence after the intro: machines appear along the data path.
+  const [waking, setWaking] = useState(false);
+  const wasAwake = useRef(awake);
+  useEffect(() => {
+    if (awake && !wasAwake.current) {
+      wasAwake.current = true;
+      setWaking(true);
+      const timers = FLOW_ORDER.map((_, i) => window.setTimeout(playPunchClick, 120 + i * WAKE_STEP_MS));
+      const done = window.setTimeout(() => setWaking(false), 120 + FLOW_ORDER.length * WAKE_STEP_MS + 700);
+      return () => {
+        timers.forEach((t) => window.clearTimeout(t));
+        window.clearTimeout(done);
+      };
+    }
+    return undefined;
+  }, [awake]);
   const reducedMotion = usePrefersReducedMotion();
   // Focus lives in shared room state so stations can send the user to
   // another machine (e.g. "Feed to card reader").
@@ -460,6 +482,7 @@ export function Room({ scene, titleReady = true }: RoomProps) {
       className={`room room-scope${isMobile ? ' room--mobile' : ''}`}
       data-busy={busy ? 'true' : undefined}
       data-focused={focusedId ?? 'none'}
+      data-wake={!awake ? 'asleep' : waking ? 'waking' : undefined}
     >
       <motion.svg
         className="room__scene"
@@ -483,6 +506,7 @@ export function Room({ scene, titleReady = true }: RoomProps) {
             <g
               key={s.id}
               className={`room__station${focusedId === s.id ? ' is-focused' : ''}`}
+              style={{ '--wake-delay': `${120 + Math.max(0, FLOW_ORDER.indexOf(s.id)) * WAKE_STEP_MS}ms` } as React.CSSProperties}
               data-activity={activity[s.id]}
               role="button"
               tabIndex={0}

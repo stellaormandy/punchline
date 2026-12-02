@@ -22,14 +22,22 @@ import { SharedDeckLanding } from './components/SharedDeckLanding.js';
 export function App() {
   // The opening tape animation plays over the room once per page load.
   const [showIntro, setShowIntro] = useState(true);
+  // The room's machines wake up one by one as the intro fades.
+  const [awake, setAwake] = useState(false);
 
   return (
     <DeckStoreProvider>
       <RoomStateProvider>
-        <Room />
+        <Room awake={awake} />
       </RoomStateProvider>
       {showIntro && (
-        <IntroSplash onDone={() => setShowIntro(false)} />
+        <IntroSplash
+          onFadeStart={() => setAwake(true)}
+          onDone={() => {
+            setAwake(true);
+            setShowIntro(false);
+          }}
+        />
       )}
       <SharedDeckLanding />
     </DeckStoreProvider>
