@@ -47,11 +47,11 @@ const FLOW_ARROWS: ReadonlyArray<{ from: StationId; to: StationId }> = [
   { from: 'tape', to: 'tapeStorage' },
   { from: 'cpu', to: 'printer' },
   { from: 'cpu', to: 'reader' },
-  { from: 'reader', to: 'cardOutput' },
+  { from: 'cpu', to: 'cardOutput' },
   { from: 'cardOutput', to: 'stack' },
   { from: 'stack', to: 'reader' },
-  { from: 'keypunch', to: 'sorter' },
-  { from: 'sorter', to: 'reader' },
+  { from: 'keypunch', to: 'stack' },
+  { from: 'stack', to: 'sorter' },
 ];
 
 /**
@@ -165,13 +165,16 @@ test.describe('Room layout', () => {
     const withWordmark = (id: StationId, b: Box): Box =>
       id === 'cpu' ? { ...b, y: b.y - b.height * 0.6, height: b.height * 1.6 } : b;
 
+    // ADJACENT_PX is in world px; scale it to screen px at the current zoom.
+    const vbW = Number(((await page.locator('svg.room__scene').getAttribute('viewBox')) ?? '0 0 1 1').split(' ')[2]);
+    const adjacent = ADJACENT_PX * Math.max(1, vp.width / vbW);
     for (const arrow of FLOW_ARROWS) {
       const key = `${arrow.from}->${arrow.to}`;
       const { start, end } = await arrowEnds(page, key);
       const from = withWordmark(arrow.from, union(machines.get(arrow.from)!, labels.get(arrow.from)!));
       const to = withWordmark(arrow.to, union(machines.get(arrow.to)!, labels.get(arrow.to)!));
-      expect(distToBox(start, from), `${key} start floats`).toBeLessThanOrEqual(ADJACENT_PX);
-      expect(distToBox(end, to), `${key} end floats`).toBeLessThanOrEqual(ADJACENT_PX);
+      expect(distToBox(start, from), `${key} start floats`).toBeLessThanOrEqual(adjacent);
+      expect(distToBox(end, to), `${key} end floats`).toBeLessThanOrEqual(adjacent);
     }
   });
 
