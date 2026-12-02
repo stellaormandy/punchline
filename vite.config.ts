@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
+  // GitHub Pages serves the site at /punchline/; everywhere else it's at /.
+  base: process.env.GITHUB_PAGES ? '/punchline/' : '/',
   test: {
     // Pure-logic tests are `.test.ts` (node env); component tests are `.test.tsx`
     // and opt into a DOM environment per-file via a `@vitest-environment jsdom`
