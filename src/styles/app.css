@@ -2353,3 +2353,60 @@
 @media (prefers-reduced-motion: reduce) {
   .room__wordmark-letter.is-pop { animation: none; }
 }
+
+/* Guided tour chip at the top of the side panel. */
+.room__tour-chip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eef2fb;
+  font-size: 0.85rem;
+  color: #1d49a7;
+}
+
+.room__tour-step {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.72rem;
+}
+
+.room__tour-todo {
+  flex-basis: 100%;
+  color: #3a3a3c;
+}
+
+.room__tour-next {
+  border: none;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: #1d49a7;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.room__tour-skip {
+  margin-left: auto;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  color: #6e6e73;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Keep the tour bar in view while the panel scrolls. */
+.room__tour-chip {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-shadow: 0 0 0 12px #ffffff;
+}

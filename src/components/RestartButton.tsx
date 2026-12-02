@@ -24,7 +24,7 @@ export function restartRoom(): void {
   globalThis.location?.reload();
 }
 
-export function RestartButton() {
+export function RestartButton({ onSkipTour }: { onSkipTour?: () => void } = {}) {
   const [asking, setAsking] = useState(false);
   return (
     <div className="room__restart" onClick={(e) => e.stopPropagation()}>
@@ -35,6 +35,11 @@ export function RestartButton() {
             Restart
           </button>
           <SoundToggle />
+          {onSkipTour && (
+            <button type="button" className="room__restart-btn" onClick={onSkipTour}>
+              Skip tour
+            </button>
+          )}
         </div>
       ) : (
         <div className="room__restart-confirm" role="alertdialog" aria-label="Restart Punchline?">

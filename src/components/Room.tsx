@@ -63,12 +63,19 @@ import '../styles/room-anim.css';
 /** Framer Motion spring for camera moves (when motion is allowed). */
 /** Guided first run: where to go next, and what finishes each stop. */
 export const TOUR_KEY = 'punchline.tour.v1';
-export const TOUR: readonly { id: StationId; hint: string; when: 'focus' | string; below?: boolean }[] = [
-  { id: 'keypunch', hint: 'Start here', when: 'punch' },
+export const TOUR: readonly {
+  id: StationId;
+  hint: string;
+  when: 'focus' | string;
+  below?: boolean;
+  /** What to do at this machine (shown in the side panel). */
+  todo?: string;
+}[] = [
+  { id: 'keypunch', hint: 'Start here', when: 'punch', todo: 'Type a message (or tap Surprise me), then press Punch it.' },
   { id: 'stack', hint: 'Next: your deck', when: 'focus', below: true },
-  { id: 'reader', hint: 'Next: read it', when: 'read' },
+  { id: 'reader', hint: 'Next: read it', when: 'read', todo: 'Insert your deck from the Card stack to read it.' },
   { id: 'cpu', hint: 'Next: see memory', when: 'focus' },
-  { id: 'printer', hint: 'Next: print it', when: 'print' },
+  { id: 'printer', hint: 'Next: print it', when: 'print', todo: 'Press Print to print your message.' },
 ];
 
 const CAMERA_SPRING = { type: 'spring', stiffness: 120, damping: 22, mass: 0.9 } as const;
@@ -324,6 +331,14 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
     }
   }, [tourStep, focusedId, activity]);
   const tourStop = TOUR[tourStep] ?? null;
+  const skipTour = useCallback(() => {
+    setTourStep(TOUR.length);
+    try {
+      globalThis.localStorage?.setItem(TOUR_KEY, String(TOUR.length));
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const transition = reducedMotion ? { duration: 0 } : CAMERA_SPRING;
 
@@ -457,7 +472,7 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
       </motion.svg>
 
       {/* Restart (top-left) and watermark (bottom-left). */}
-      <RestartButton />
+      <RestartButton onSkipTour={tourStop ? skipTour : undefined} />
       <p className="room__watermark" aria-label="Made by Stella Ormandy, 2026">
         © Stella Ormandy 2026
       </p>
@@ -480,6 +495,29 @@ export function Room({ scene = SCENE, titleReady = true }: RoomProps) {
               <ArrowLeft size={18} aria-hidden="true" />
               <span>Back to room</span>
             </button>
+            {/* Guided tour: what to do here, or a button straight to the next machine. */}
+            {tourStop && (
+              <div className="room__tour-chip" data-testid="tour-chip">
+                <span className="room__tour-step">
+                  Tour {tourStep + 1} of {TOUR.length}
+                </span>
+                {tourStop.id === focused.id ? (
+                  <span className="room__tour-todo">{tourStop.todo ?? 'Have a look around.'}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="room__tour-next"
+                    data-testid="tour-next"
+                    onClick={() => openStation(tourStop.id)}
+                  >
+                    Next: {scene.find((x) => x.id === tourStop.id)?.label ?? tourStop.id} →
+                  </button>
+                )}
+                <button type="button" className="room__tour-skip" onClick={skipTour}>
+                  Skip tour
+                </button>
+              </div>
+            )}
             <h2 className="room__panel-title">{focused.label}</h2>
 
             {/* How it really worked (plain language, no trademarks). */}
