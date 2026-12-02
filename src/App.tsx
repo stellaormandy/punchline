@@ -20,25 +20,18 @@ import { IntroSplash } from './components/IntroSplash.js';
 import { SharedDeckLanding } from './components/SharedDeckLanding.js';
 
 export function App() {
-  // The opening intro animation plays over the room once per page load.
+  // The opening intro animation plays over the room once per page load. The
+  // intro itself wakes the machines up along the data path, so the room
+  // underneath is already fully awake and simply shows as the intro fades
+  // (no second wake-up).
   const [showIntro, setShowIntro] = useState(true);
-  // The room's machines wake up one by one as the intro fades.
-  const [awake, setAwake] = useState(false);
 
   return (
     <DeckStoreProvider>
       <RoomStateProvider>
-        <Room awake={awake} />
+        <Room />
       </RoomStateProvider>
-      {showIntro && (
-        <IntroSplash
-          onFadeStart={() => setAwake(true)}
-          onDone={() => {
-            setAwake(true);
-            setShowIntro(false);
-          }}
-        />
-      )}
+      {showIntro && <IntroSplash onDone={() => setShowIntro(false)} />}
       <SharedDeckLanding />
     </DeckStoreProvider>
   );
