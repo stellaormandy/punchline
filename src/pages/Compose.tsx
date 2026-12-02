@@ -15,6 +15,7 @@ import { Card } from '../components/Card.js';
 import { Keypunch } from '../components/Keypunch.js';
 import { BottomSheet } from '../components/BottomSheet.js';
 import { HoleTooltip } from '../components/HoleTooltip.js';
+import { useFitCardScale } from '../components/useFitCardScale.js';
 
 export interface ComposeProps {
   /**
@@ -26,6 +27,7 @@ export interface ComposeProps {
 }
 
 export function Compose({ onDeckFinished }: ComposeProps = {}) {
+  const { ref: cardAreaRef, scale: cardScale } = useFitCardScale<HTMLElement>(0.82, 0.3);
   const [rawInput, setRawInput] = useState('');
   const [isAnimating, setIsAnimating] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -211,7 +213,7 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
       </section>
 
       {cards.length > 0 && (
-        <section className="inset-group compose__preview" aria-live="polite">
+        <section ref={cardAreaRef} className="inset-group compose__preview" aria-live="polite">
           <div className="compose__preview-meta">
             <span className="compose__card-count">
               {cards.length} {cards.length === 1 ? 'card' : 'cards'}
@@ -251,14 +253,14 @@ export function Compose({ onDeckFinished }: ComposeProps = {}) {
               onDone={handleAnimDone}
               cardIndex={activeCardIndex}
               onHoleClick={(col) => handleHoleClick(col, 12, activeCard!)}
-              scale={cardScaleForViewport()}
+              scale={cardScale}
             />
           ) : (
             <div className="compose__card-wrap">
               {activeCard && (
                 <Card
                   card={activeCard}
-                  scale={cardScaleForViewport()}
+                  scale={cardScale}
                   onHoleClick={(col) => handleHoleClick(col, 12, activeCard)}
                 />
               )}
@@ -343,9 +345,3 @@ function firstNSupported(raw: string, n: number): number {
   return raw.length;
 }
 
-/** Pick a display scale that fits a phone viewport. */
-function cardScaleForViewport(): number {
-  if (typeof window === 'undefined') return 0.55;
-  const available = Math.min(window.innerWidth - 48, 1200);
-  return Math.min(0.82, available / 1475);
-}

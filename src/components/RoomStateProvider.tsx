@@ -1,36 +1,39 @@
 /**
- * RoomStateProvider.tsx — shared, in-session Room state for the core flow.
+ * RoomStateProvider.tsx — shared Room state: what is on which machine right now.
  *
- * The saved-decks store (DeckStoreProvider) owns persistence. This provider
- * owns the transient, cross-station state that makes the data-flow story work
- * during a session:
+ * The saved-decks store (DeckStoreProvider) is the card library. This provider
+ * models the rest of the room so the data-flow story works end to end:
  *
- *  - `decodedMessage`  — the most recently decoded message (Card reader →
- *                        Printer, CPU "what's in memory").
- *  - `loadedDeck`      — the deck currently sitting on the Tape drive (put
- *                        there by the Card reader "insert" or by loading a
- *                        stored reel back onto the drive).
- *  - `tape`            — the wound magnetic tape produced by the Tape drive
- *                        from the loaded deck (a strip of 7-track dots).
- *  - `reels`           — reels filed on the Tape storage rack this session.
+ *  - `focusedId`     — which machine the camera is focused on (null = home).
+ *                      Stations can send the user to another machine.
+ *  - `memory`        — what is in the CPU's memory: the last message read in
+ *                      by the card reader or loaded from tape.
+ *  - `loadedDeck`    — the message mounted on the tape drive, ready to wind.
+ *  - `tape`          — the wound tape on the drive (a strip of 7-track dots).
+ *  - `reels`         — reels filed on the tape storage rack. Persisted.
+ *  - `activity`      — which machines are animating right now (and how), so
+ *                      the room can play their animations and blink the CPU.
+ *  - `log`           — a short history of data moving between machines, shown
+ *                      at the CPU.
  *
- * It is deliberately NOT persisted: it models the physical "what is on which
- * machine right now" state, while the DeckStore models the saved library. No
- * encoding logic lives here; messages are plain strings and decks come from the
- * saved-decks store.
+ * Physical rules: storing a reel takes it off the drive (the drive is then
+ * empty); loading a reel takes it off the rack and mounts it on the drive, so a
+ * reel is never in two places at once.
  */
 
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import type { StationId } from '../lib/stations.js';
 
 /** A deck mounted on the tape drive, ready to wind to tape. */
 export interface LoadedDeck {
-  /** Stable id (the saved-deck id, or a synthesised one for a decode). */
   id: string;
   message: string;
 }
@@ -50,27 +53,50 @@ export type TapeStripe = boolean[];
 export interface StoredReel {
   id: string;
   message: string;
+  created: number;
   tape: WoundTape;
 }
 
+/** One line in the CPU's activity log. */
+export interface LogEntry {
+  id: number;
+  at: number;
+  text: string;
+}
+
 export interface RoomState {
+  focusedId: StationId | null;
+  setFocusedId(id: StationId | null): void;
+
+  /** What is in the CPU's memory (last message read or loaded). */
+  memory: string | null;
+  /** @deprecated alias of `memory`, kept for older callers. */
   decodedMessage: string | null;
   setDecodedMessage(message: string | null): void;
 
   loadedDeck: LoadedDeck | null;
-  /** Put a deck on the tape drive (from the reader or a stored reel). */
   loadDeck(deck: LoadedDeck): void;
   clearLoadedDeck(): void;
 
   tape: WoundTape | null;
-  /** Wind the loaded deck onto tape. No-op when nothing is loaded. */
+  /** Wind the loaded deck onto tape. Returns null when nothing is loaded. */
   windToTape(): WoundTape | null;
 
   reels: StoredReel[];
-  /** File the current wound tape onto the rack. No-op when no tape. */
+  /** File the wound tape on the rack; this takes it off the drive. */
   storeReel(): StoredReel | null;
-  /** Mount a stored reel back onto the drive (loads its deck + tape). */
+  /** Take a reel off the rack and mount it on the drive. */
   loadReel(id: string): void;
+  /** Throw a reel away. */
+  deleteReel(id: string): void;
+
+  /** Machines currently animating, and what they are doing. */
+  activity: Partial<Record<StationId, string>>;
+  /** Play `kind` on `station` for `ms` milliseconds. */
+  pulse(station: StationId, kind: string, ms: number): void;
+
+  log: LogEntry[];
+  addLog(text: string): void;
 }
 
 const RoomStateContext = createContext<RoomState | null>(null);
@@ -80,10 +106,8 @@ const TAPE_TRACKS = 7;
 
 /**
  * Encode one character as a 7-track stripe for the tape visualisation: 6 data
- * bits from the char code (low 6 bits) plus an odd-parity bit. This is a
- * display-only representation of "each character is a stripe of dots across 7
- * tracks (6 data + 1 parity)"; it is not the Hollerith card encoding and never
- * feeds decoding.
+ * bits from the char code (low 6 bits) plus an odd-parity bit. Display-only;
+ * it never feeds card decoding.
  */
 export function charToStripe(ch: string): TapeStripe {
   const code = ch.charCodeAt(0);
@@ -94,33 +118,131 @@ export function charToStripe(ch: string): TapeStripe {
     if (bit) ones++;
     data.push(bit);
   }
-  // Odd parity: parity bit makes the total number of 1s odd.
   const parity = ones % 2 === 0;
-  const stripe = [...data, parity];
-  return stripe.slice(0, TAPE_TRACKS);
+  return [...data, parity].slice(0, TAPE_TRACKS);
 }
 
 /** Build the 7-track strip for a message (one stripe per character). */
 export function messageToTape(id: string, message: string): WoundTape {
-  const tracks = Array.from(message, (ch) => charToStripe(ch));
-  return { id, message, tracks };
+  return { id, message, tracks: Array.from(message, (ch) => charToStripe(ch)) };
 }
 
-let reelCounter = 0;
-function nextReelId(): string {
-  reelCounter += 1;
-  return `reel-${Date.now().toString(36)}-${reelCounter}`;
+// ── Reel persistence ─────────────────────────────────────────────────────────
+
+export const REELS_KEY = 'punchline.reels.v1';
+
+interface ReelRecord {
+  id: string;
+  message: string;
+  created: number;
 }
+
+/** Parse stored reels; anything malformed is skipped, never throws. */
+export function deserializeReels(raw: string | null): StoredReel[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: StoredReel[] = [];
+    for (const r of parsed) {
+      if (typeof r !== 'object' || r === null) continue;
+      const rec = r as Record<string, unknown>;
+      if (typeof rec.id !== 'string' || typeof rec.message !== 'string') continue;
+      const created = typeof rec.created === 'number' ? rec.created : Date.now();
+      out.push({
+        id: rec.id,
+        message: rec.message,
+        created,
+        tape: messageToTape(rec.id, rec.message),
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+export function serializeReels(reels: readonly StoredReel[]): string {
+  const records: ReelRecord[] = reels.map((r) => ({ id: r.id, message: r.message, created: r.created }));
+  return JSON.stringify(records);
+}
+
+function storage(): Storage | null {
+  try {
+    return typeof globalThis !== 'undefined' && globalThis.localStorage ? globalThis.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+let idCounter = 0;
+function nextId(prefix: string): string {
+  idCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${idCounter}`;
+}
+
+const LOG_MAX = 8;
 
 export function RoomStateProvider({ children }: { children: React.ReactNode }) {
-  const [decodedMessage, setDecodedMessage] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<StationId | null>(null);
+  const [memory, setMemory] = useState<string | null>(null);
   const [loadedDeck, setLoadedDeck] = useState<LoadedDeck | null>(null);
   const [tape, setTape] = useState<WoundTape | null>(null);
-  const [reels, setReels] = useState<StoredReel[]>([]);
+  const [reels, setReels] = useState<StoredReel[]>(() => {
+    try {
+      return deserializeReels(storage()?.getItem(REELS_KEY) ?? null);
+    } catch {
+      return [];
+    }
+  });
+  const [activity, setActivity] = useState<Partial<Record<StationId, string>>>({});
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const timers = useRef(new Map<StationId, number>());
+  const logId = useRef(0);
+
+  // Persist reels whenever the rack changes.
+  useEffect(() => {
+    try {
+      storage()?.setItem(REELS_KEY, serializeReels(reels));
+    } catch {
+      /* best effort */
+    }
+  }, [reels]);
+
+  // Clear pending animation timers on unmount.
+  useEffect(() => {
+    const map = timers.current;
+    return () => {
+      for (const t of map.values()) window.clearTimeout(t);
+    };
+  }, []);
+
+  const pulse = useCallback((station: StationId, kind: string, ms: number) => {
+    setActivity((prev) => ({ ...prev, [station]: kind }));
+    const old = timers.current.get(station);
+    if (old !== undefined) window.clearTimeout(old);
+    const t = window.setTimeout(() => {
+      timers.current.delete(station);
+      setActivity((prev) => {
+        const next = { ...prev };
+        delete next[station];
+        return next;
+      });
+    }, ms);
+    timers.current.set(station, t);
+  }, []);
+
+  const addLog = useCallback((text: string) => {
+    logId.current += 1;
+    const entry = { id: logId.current, at: Date.now(), text };
+    setLog((prev) => [entry, ...prev].slice(0, LOG_MAX));
+  }, []);
+
+  const setDecodedMessage = useCallback((message: string | null) => setMemory(message), []);
 
   const loadDeck = useCallback((deck: LoadedDeck) => {
     setLoadedDeck(deck);
-    // A freshly loaded deck has not been wound yet.
+    setMemory(deck.message);
     setTape(null);
   }, []);
 
@@ -138,24 +260,35 @@ export function RoomStateProvider({ children }: { children: React.ReactNode }) {
 
   const storeReel = useCallback((): StoredReel | null => {
     if (!tape) return null;
-    const reel: StoredReel = { id: nextReelId(), message: tape.message, tape };
+    const reel: StoredReel = { id: nextId('reel'), message: tape.message, created: Date.now(), tape };
     setReels((prev) => [reel, ...prev]);
+    // The reel comes off the drive when it is filed.
+    setTape(null);
+    setLoadedDeck(null);
     return reel;
   }, [tape]);
 
-  const loadReel = useCallback(
-    (id: string) => {
-      const reel = reels.find((r) => r.id === id);
-      if (!reel) return;
+  const loadReel = useCallback((id: string) => {
+    setReels((prev) => {
+      const reel = prev.find((r) => r.id === id);
+      if (!reel) return prev;
       setLoadedDeck({ id: reel.tape.id, message: reel.message });
       setTape(reel.tape);
-    },
-    [reels],
-  );
+      setMemory(reel.message);
+      return prev.filter((r) => r.id !== id);
+    });
+  }, []);
+
+  const deleteReel = useCallback((id: string) => {
+    setReels((prev) => prev.filter((r) => r.id !== id));
+  }, []);
 
   const value = useMemo<RoomState>(
     () => ({
-      decodedMessage,
+      focusedId,
+      setFocusedId,
+      memory,
+      decodedMessage: memory,
       setDecodedMessage,
       loadedDeck,
       loadDeck,
@@ -165,9 +298,16 @@ export function RoomStateProvider({ children }: { children: React.ReactNode }) {
       reels,
       storeReel,
       loadReel,
+      deleteReel,
+      activity,
+      pulse,
+      log,
+      addLog,
     }),
     [
-      decodedMessage,
+      focusedId,
+      memory,
+      setDecodedMessage,
       loadedDeck,
       loadDeck,
       clearLoadedDeck,
@@ -176,6 +316,11 @@ export function RoomStateProvider({ children }: { children: React.ReactNode }) {
       reels,
       storeReel,
       loadReel,
+      deleteReel,
+      activity,
+      pulse,
+      log,
+      addLog,
     ],
   );
 
@@ -188,4 +333,9 @@ export function useRoomState(): RoomState {
     throw new Error('useRoomState must be used within a RoomStateProvider');
   }
   return ctx;
+}
+
+/** Like useRoomState, but returns null outside a provider. */
+export function useOptionalRoomState(): RoomState | null {
+  return useContext(RoomStateContext);
 }

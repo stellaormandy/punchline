@@ -948,16 +948,21 @@
   border-radius: var(--radius-lg);
 }
 
+.card-stack__layer.is-top {
+  /* Positioned so its z-index puts the real card ABOVE the peek plates. */
+  position: relative;
+}
+
 .card-stack__layer.is-behind {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
   pointer-events: none;
 }
 
 .card-stack__peek {
   width: 100%;
   height: 100%;
-  min-height: calc(650px * 0.55);
   border-radius: var(--radius-md);
   background: var(--color-bg-tertiary);
   box-shadow: var(--shadow-card);
@@ -1685,4 +1690,293 @@
   color: #3c3c43;
   text-align: center;
   word-break: break-word;
+}
+
+/* ── Machine stations (card output, printer, sorter, CPU) ─────────────── */
+.machine-station,
+.tape-drive-station,
+.tape-storage-station {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.machine-station > .btn,
+.tape-drive-station > .btn {
+  align-self: flex-start;
+}
+
+.machine-station__status,
+.machine-station__empty,
+.machine-station__note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: #3c3c43;
+}
+
+.machine-station__empty,
+.machine-station__note {
+  color: #6c6c70;
+}
+
+.machine-station__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.machine-station__choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.machine-station__choice legend {
+  margin-bottom: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6c6c70;
+}
+
+.machine-station__radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: #3c3c43;
+  cursor: pointer;
+}
+
+/* Progress bar shared by winding / punching. */
+.machine-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: #e5e5ea;
+  overflow: hidden;
+}
+
+.machine-progress__bar {
+  height: 100%;
+  width: 100%;
+  background: #1d49a7;
+  transform-origin: left center;
+  animation: machine-progress-fill linear forwards;
+}
+
+@keyframes machine-progress-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+.notice--success {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: #1c5d2e;
+  background: #e8f6ec;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: #1d49a7;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid #e2e2e7;
+  border-radius: 8px;
+  background: #fff;
+  color: #3c3c43;
+  cursor: pointer;
+}
+
+.icon-btn:hover {
+  background: #f2f2f7;
+}
+
+.icon-btn--danger {
+  color: #ffffff;
+  background: #ff3b30;
+  border-color: #ff3b30;
+}
+
+.tape-rack__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.tape-rack__confirm {
+  display: inline-flex;
+  gap: 4px;
+}
+
+/* ── Printer printout ─────────────────────────────────────────────────── */
+.printout__paper {
+  position: relative;
+  padding: 14px 28px;
+  min-height: 120px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: #1c1c1e;
+  background:
+    radial-gradient(circle, #c9c9cf 3px, transparent 3.5px) left 10px top 10px / 18px 22px repeat-y,
+    radial-gradient(circle, #c9c9cf 3px, transparent 3.5px) right 10px top 10px / 18px 22px repeat-y,
+    repeating-linear-gradient(#f8f7f2 0 22px, #eef3ea 22px 44px);
+  border: 1px solid #e2e2e7;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.printout__line--header {
+  font-weight: 700;
+}
+
+/* ── Sorter ──────────────────────────────────────────────────────────── */
+.sort-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sort-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid #d8c9a8;
+  border-radius: 6px;
+  background: #f3e9d2;
+  font-size: 0.8125rem;
+  color: #2a2010;
+}
+
+.sort-chip__char {
+  flex: none;
+  width: 18px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-weight: 700;
+  text-align: center;
+}
+
+.sort-chip__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sort-pockets__row {
+  display: grid;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.sort-pocket {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.sort-pocket__cards {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-start;
+  gap: 2px;
+  min-height: 90px;
+  padding: 3px 2px;
+  border: 2px solid #b4b4b4;
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+  background: #f8f7f2;
+}
+
+.sort-pocket .sort-chip {
+  padding: 3px 0;
+  justify-content: center;
+}
+
+.sort-pocket .sort-chip__text {
+  display: none;
+}
+
+.sort-pocket__label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-align: center;
+  color: #6c6c70;
+}
+
+/* ── CPU ─────────────────────────────────────────────────────────────── */
+.cpu-memory__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #1c1c1e;
+}
+
+.cpu-memory__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20px, 1fr));
+  gap: 3px;
+  margin-bottom: 8px;
+}
+
+.cpu-memory__cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  border-radius: 4px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #f8f7f2;
+  background: #545454;
+}
+
+.cpu-log__list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8125rem;
+  color: #3c3c43;
+}
+
+/* In the card stack the card is scaled to the panel, so it doesn't need the
+   fixed-height wrap reserved for full-size cards. */
+.card-stack .station-panel__card-wrap {
+  min-height: 0;
+  padding-bottom: 0;
 }

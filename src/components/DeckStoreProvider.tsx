@@ -20,6 +20,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
@@ -120,10 +121,20 @@ export function DeckStoreProvider({ children }: { children: React.ReactNode }) {
   const [lastLoadedAt, setLastLoadedAt] = useState<number | null>(null);
   const [persistenceError, setPersistenceError] = useState<boolean>(false);
 
+  // Always-current records, so back-to-back mutations (e.g. two decks added in
+  // the same tick) build on each other instead of on a stale snapshot.
+  const recordsRef = useRef<SavedDeckRecord[]>([]);
+  const commit = useCallback((next: SavedDeckRecord[]) => {
+    recordsRef.current = next;
+    setRecords(next);
+  }, []);
+
   // Load once on mount: deserialize guarded raw → records, mark loaded.
   useEffect(() => {
     const loaded = deserializeDecks(readRaw());
-    setRecords(loaded);
+    // Keep anything added before the initial load finished.
+    const merged = [...recordsRef.current, ...loaded.filter((r) => !recordsRef.current.some((x) => x.id === r.id))];
+    commit(merged);
     setLastLoadedAt(Date.now());
   }, []);
 
@@ -142,13 +153,13 @@ export function DeckStoreProvider({ children }: { children: React.ReactNode }) {
 
   const addDeck = useCallback(
     (message: string, origin: DeckOrigin = 'created'): SavedDeck => {
-      const next = addRecord(records, message, origin);
-      const created = next[0]; // addRecord prepends regardless of origin.
-      setRecords(next);
+      const next = addRecord(recordsRef.current, message, origin);
+      const created = next[0]!; // addRecord prepends regardless of origin.
+      commit(next);
       persist(next);
-      return { ...created, cards: hydrate([created])[0].cards };
+      return { ...created, cards: hydrate([created])[0]!.cards };
     },
-    [records, persist],
+    [commit, persist],
   );
 
   const addReceivedDeck = useCallback(
@@ -158,12 +169,12 @@ export function DeckStoreProvider({ children }: { children: React.ReactNode }) {
 
   const deleteDeck = useCallback(
     (id: string): void => {
-      const next = removeRecord(records, id);
-      setRecords(next);
+      const next = removeRecord(recordsRef.current, id);
+      commit(next);
       persist(next);
       setSelectedId((cur) => (cur === id ? null : cur));
     },
-    [records, persist],
+    [commit, persist],
   );
 
   const selectDeck = useCallback((id: string | null): void => {
@@ -174,7 +185,7 @@ export function DeckStoreProvider({ children }: { children: React.ReactNode }) {
     (key: SortKey): void => {
       // Sort the hydrated decks (the pure comparator keys off record fields),
       // then persist the reordered RECORDS so the order survives reload.
-      const orderedDecks = sortDecksPure(hydrate(records), key);
+      const orderedDecks = sortDecksPure(hydrate(recordsRef.current), key);
       const next: SavedDeckRecord[] = orderedDecks.map(
         (d): SavedDeckRecord => ({
           id: d.id,
@@ -183,10 +194,10 @@ export function DeckStoreProvider({ children }: { children: React.ReactNode }) {
           origin: d.origin,
         }),
       );
-      setRecords(next);
+      commit(next);
       persist(next);
     },
-    [records, persist],
+    [commit, persist],
   );
 
   // Keep the store reference stable where possible; re-create when state changes.

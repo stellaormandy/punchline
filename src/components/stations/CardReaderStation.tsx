@@ -59,6 +59,9 @@ export function CardReaderStation() {
   const [revealCount, setRevealCount] = useState(0);
   const [saved, setSaved] = useState(false);
   const [dragOver, setDragOver] = useState(false);
+  // True when the deck being read came from our own card stack (so saving it
+  // again would just make a duplicate).
+  const [fromStack, setFromStack] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Column-by-column reveal (motion on). Under reduced motion we jump straight
@@ -80,14 +83,21 @@ export function CardReaderStation() {
 
   /** Decode a blob and drive the state machine. */
   const decodeBlob = useCallback(
-    async (blob: Blob) => {
+    async (blob: Blob, deckId?: string) => {
       setSaved(false);
+      setFromStack(deckId !== undefined);
       setRevealCount(0);
       setState({ kind: 'decoding' });
       try {
         const { message, warnings } = await decodeImageFile(blob);
         setState({ kind: 'revealing', message, warnings });
-        room.setDecodedMessage(message);
+        // The deck is now in the computer's memory (and mounted for the tape
+        // drive), so it can be written to tape, printed or punched out.
+        room.loadDeck({ id: deckId ?? `read-${Date.now().toString(36)}`, message });
+        const ms = Math.min(6000, Math.max(2400, message.length * REVEAL_STEP_MS));
+        room.pulse('reader', 'read', ms);
+        room.pulse('cpu', 'busy', ms);
+        room.addLog(`Card reader → CPU memory: read ${message.length} characters`);
       } catch {
         setState({
           kind: 'error',
@@ -108,12 +118,11 @@ export function CardReaderStation() {
 
   /** Insert a saved deck from the Card stack: render it, then read it. */
   const insertSavedDeck = useCallback(async () => {
-    const deck = store.decks[0];
+    const deck = store.decks.find((d) => d.id === store.selectedId) ?? store.decks[0];
     if (!deck) return;
-    room.loadDeck({ id: deck.id, message: deck.message });
     const blob = await renderDeckToBlob(deck.cards);
-    await decodeBlob(blob);
-  }, [store.decks, room, decodeBlob]);
+    await decodeBlob(blob, deck.id);
+  }, [store.decks, store.selectedId, decodeBlob]);
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
@@ -135,7 +144,7 @@ export function CardReaderStation() {
     state.kind === 'revealing' && !reducedMotion ? message.slice(0, revealCount) : message;
   const isReading = state.kind === 'decoding' || state.kind === 'revealing';
   const banners = state.kind === 'done' || state.kind === 'revealing' ? warningBanners(state.warnings) : [];
-  const topDeck = store.decks[0];
+  const topDeck = store.decks.find((d) => d.id === store.selectedId) ?? store.decks[0];
 
   return (
     <div className="reader-station">
@@ -183,7 +192,7 @@ export function CardReaderStation() {
           disabled={!topDeck}
         >
           <Inbox size={18} aria-hidden="true" />
-          {topDeck ? 'Insert top deck from Card stack' : 'Card stack is empty'}
+          {topDeck ? `Insert deck from Card stack: ${topDeck.message.length > 18 ? `${topDeck.message.slice(0, 17)}…` : topDeck.message}` : 'Card stack is empty'}
         </button>
       </div>
 
@@ -226,21 +235,37 @@ export function CardReaderStation() {
       {state.kind === 'done' && (
         <>
           <ThenVsNow message={state.message} />
-          <div className="reader-station__save">
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={handleSave}
-              disabled={saved}
-            >
-              <Inbox size={18} aria-hidden="true" />
-              {saved ? 'Saved to stack' : 'Save to stack'}
+          {!fromStack && (
+            <div className="reader-station__save">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={handleSave}
+                disabled={saved}
+              >
+                <Inbox size={18} aria-hidden="true" />
+                {saved ? 'Saved to stack' : 'Save to stack'}
+              </button>
+              {saved && (
+                <p className="reader-station__save-note" role="status">
+                  Saved as a received deck on top of the Card stack.
+                </p>
+              )}
+            </div>
+          )}
+          <p className="machine-station__note">
+            The message is now in the computer&rsquo;s memory. What next?
+          </p>
+          <div className="machine-station__buttons">
+            <button type="button" className="btn btn--secondary" onClick={() => room.setFocusedId('tape')}>
+              Wind it to tape
             </button>
-            {saved && (
-              <p className="reader-station__save-note" role="status">
-                Saved as a received deck on top of the Card stack.
-              </p>
-            )}
+            <button type="button" className="btn btn--secondary" onClick={() => room.setFocusedId('printer')}>
+              Print it
+            </button>
+            <button type="button" className="btn btn--secondary" onClick={() => room.setFocusedId('cardOutput')}>
+              Punch a copy
+            </button>
           </div>
         </>
       )}

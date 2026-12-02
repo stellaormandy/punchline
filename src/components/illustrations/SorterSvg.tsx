@@ -32,6 +32,23 @@ export function SorterSvg({ className }: IllustrationProps) {
       {/* Feed hopper with a tan card */}
       <rect x="150" y="18" width="62" height="24" rx="4" fill={P.midGrey} />
       <rect x="158" y="12" width="46" height="18" rx="3" fill={P.tan} stroke={P.midGrey} strokeWidth="1.5" />
+      {/* Cards flying from the hopper into the pockets while sorting */}
+      {[0, 1, 2, 3].map((i) => (
+        <rect
+          key={`fly-${i}`}
+          data-anim="sorter-fly"
+          data-i={i}
+          x={166}
+          y={14}
+          width={30}
+          height={14}
+          rx={2}
+          fill={P.tan}
+          stroke={P.midGrey}
+          strokeWidth="1.5"
+          opacity={0}
+        />
+      ))}
 
       {/* Pockets along the bottom — animatable group */}
       <g data-anim="sorter-pockets">

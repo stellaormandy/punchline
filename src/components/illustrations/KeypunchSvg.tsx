@@ -48,6 +48,7 @@ export function KeypunchSvg({ className }: IllustrationProps) {
         keyCols.map((c) => (
           <rect
             key={`key-${r}-${c}`}
+            data-anim="key"
             x={56 + c * 16}
             y={126 + r * 15}
             width={11}

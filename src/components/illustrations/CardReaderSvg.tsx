@@ -42,7 +42,17 @@ export function CardReaderSvg({ className }: IllustrationProps) {
           <rect x={bx} y="34" width="40" height="24" rx="4" fill={P.midGrey} />
           {/* small stack of tan cards resting in the hopper */}
           <rect x={bx + 5} y="26" width="30" height="14" rx="2" fill={P.tan} stroke={P.midGrey} strokeWidth="1.5" />
-          <rect x={bx + 7} y="20" width="26" height="12" rx="2" fill={P.cream} stroke={P.midGrey} strokeWidth="1.5" />
+          <rect
+            data-anim={bi === 0 ? 'reader-in-card' : 'reader-out-card'}
+            x={bx + 7}
+            y="20"
+            width="26"
+            height="12"
+            rx="2"
+            fill={P.cream}
+            stroke={P.midGrey}
+            strokeWidth="1.5"
+          />
         </g>
       ))}
 

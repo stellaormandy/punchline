@@ -1,9 +1,9 @@
 /**
  * IntroSplash.tsx — the opening animation.
  *
- * When the app opens, a reel of magnetic tape rolls from left to right across
- * the middle of the screen, unrolling a strip of tape behind it, and the word
- * "punchline" appears on the tape as it passes. Then the tape and the white
+ * When the app opens, a reel of magnetic tape rolls along the "floor" from left
+ * to right under the title, leaving a thin black line of tape behind it (seen
+ * edge-on), and the word "punchline" appears above the tape as it passes. Then the tape and the white
  * cover fade away, revealing the room with the same "punchline" title in
  * exactly the same place.
  *
@@ -27,9 +27,11 @@ const ROLL = 1.15;
 const HOLD = 0.35;
 const FADE = 0.45;
 
-const TAPE = '#E4CFB4';
-const TAPE_EDGE = '#B4B4B4';
+const TAPE_LINE = '#1B1A18';
+const TAPE_THICK = 4;
 const REEL = '#1B1A18';
+const REEL_RIM = '#E4CFB4';
+const SPOKE = '#B4B4B4';
 const HUB = '#F8F7F2';
 
 export interface IntroSplashProps {
@@ -112,18 +114,18 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
 
   if (reducedMotion) return null;
 
-  // Tape strip sits behind the letters, a little taller and wider than the word.
-  const padX = box.h * 0.6;
-  const tape = {
-    x: box.x - padX,
-    y: box.y + box.h * 0.12,
-    w: box.w + padX * 2,
-    h: box.h * 0.86,
-  };
-  const reelR = tape.h * 0.95;
-  const reelCy = tape.y + tape.h / 2;
+  // The tape lies on the "floor" just under the word, seen edge-on as a thin
+  // black line. The reel sits on that line and rolls along it, left to right,
+  // leaving the tape behind it; the letters appear above the tape as it passes.
+  const padX = box.h * 0.5;
+  const lineY = word.y + box.h * 0.22;
+  const tape = { x: box.x - padX, w: box.w + padX * 2 };
+  const reelR = box.h * 0.42;
+  const reelCy = lineY - reelR;
   const startX = tape.x;
   const endX = tape.x + tape.w;
+  // Rolling without slipping: turn by distance / radius.
+  const spin = ((endX - startX) / reelR) * (180 / Math.PI);
   const roll = { duration: ROLL, delay: REEL_IN, ease: [0.45, 0, 0.25, 1] as const };
 
   return (
@@ -147,8 +149,8 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
           <clipPath id="intro-reveal">
             <motion.rect
               x={startX}
-              y={tape.y - reelR * 2}
-              height={tape.h + reelR * 4}
+              y={box.y - box.h}
+              height={box.h * 3}
               initial={{ width: 0 }}
               animate={{ width: tape.w }}
               transition={roll}
@@ -156,24 +158,19 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
           </clipPath>
         </defs>
 
-        {/* Tape strip + word, revealed left to right behind the reel. */}
+        {/* Tape line on the floor + the word, revealed left to right behind the reel. */}
         <g clipPath="url(#intro-reveal)">
-          <motion.g
+          <motion.rect
+            x={tape.x}
+            y={lineY - TAPE_THICK / 2}
+            width={tape.w}
+            height={TAPE_THICK}
+            rx={TAPE_THICK / 2}
+            fill={TAPE_LINE}
             initial={{ opacity: 1 }}
             animate={{ opacity: phase === 'fade' ? 0 : 1 }}
             transition={{ duration: FADE * 0.6 }}
-          >
-            <rect x={tape.x} y={tape.y} width={tape.w} height={tape.h} rx={6} fill={TAPE} />
-            <rect x={tape.x} y={tape.y + 4} width={tape.w} height={2} fill={TAPE_EDGE} opacity={0.6} />
-            <rect
-              x={tape.x}
-              y={tape.y + tape.h - 6}
-              width={tape.w}
-              height={2}
-              fill={TAPE_EDGE}
-              opacity={0.6}
-            />
-          </motion.g>
+          />
           <text
             ref={textRef}
             className="room__wordmark"
@@ -205,11 +202,11 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
           <motion.g
             className="intro-splash__reel"
             initial={{ rotate: 0 }}
-            animate={{ rotate: 540 }}
+            animate={{ rotate: spin }}
             transition={roll}
           >
             <circle cx={0} cy={reelCy} r={reelR} fill={REEL} />
-            <circle cx={0} cy={reelCy} r={reelR * 0.78} fill="none" stroke={TAPE} strokeWidth={reelR * 0.18} />
+            <circle cx={0} cy={reelCy} r={reelR * 0.78} fill="none" stroke={REEL_RIM} strokeWidth={reelR * 0.16} />
             {[0, 60, 120].map((deg) => (
               <rect
                 key={deg}
@@ -218,7 +215,7 @@ export function IntroSplash({ onDone }: IntroSplashProps) {
                 width={reelR * 0.12}
                 height={reelR * 1.4}
                 rx={reelR * 0.06}
-                fill={TAPE_EDGE}
+                fill={SPOKE}
                 transform={`rotate(${deg} 0 ${reelCy})`}
               />
             ))}

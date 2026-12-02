@@ -15,7 +15,7 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Archive, Disc3 } from 'lucide-react';
+import { Archive, Check, Disc3, Trash2, X } from 'lucide-react';
 import { useRoomState } from '../RoomStateProvider.js';
 import { usePrefersReducedMotion } from '../usePrefersReducedMotion.js';
 
@@ -26,23 +26,60 @@ export function TapeStorageStation() {
 
   const [dragReady, setDragReady] = useState(false);
   const [dropActive, setDropActive] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [loadedMsg, setLoadedMsg] = useState<string | null>(null);
 
   const canStore = tape !== null;
 
   const doStore = () => {
     if (!canStore) return;
-    room.storeReel();
+    const reel = room.storeReel();
     setDropActive(false);
+    setLoadedMsg(null);
+    if (reel) {
+      room.pulse('tapeStorage', 'store', 900);
+      room.pulse('tape', 'rewind', 1600);
+      room.addLog(`Tape drive → Tape storage: filed a reel ("${short(reel.message)}")`);
+    }
+  };
+
+  const doLoad = (id: string, message: string) => {
+    room.loadReel(id);
+    setConfirmDelete(null);
+    setLoadedMsg(message);
+    room.pulse('tapeStorage', 'load', 900);
+    room.pulse('tape', 'rewind', 1600);
+    room.pulse('cpu', 'busy', 1600);
+    room.addLog(`Tape storage → Tape drive → CPU memory: loaded "${short(message)}"`);
+  };
+
+  const doDelete = (id: string, message: string) => {
+    room.deleteReel(id);
+    setConfirmDelete(null);
+    room.pulse('tapeStorage', 'delete', 900);
+    room.addLog(`Tape storage: threw away a reel ("${short(message)}")`);
   };
 
   return (
     <div className="tape-storage-station">
+      {loadedMsg && (
+        <div className="notice notice--success" role="status">
+          <Check size={16} aria-hidden="true" />
+          <span>
+            Mounted on the tape drive and read into memory. You can print it,
+            punch it out as cards, or wind it again.
+          </span>
+          <button type="button" className="link-btn" onClick={() => room.setFocusedId('tape')}>
+            Go to the tape drive
+          </button>
+        </div>
+      )}
       {/* The pending reel (just wound at the drive), draggable onto the rack. */}
       {canStore ? (
         <div className="tape-storage-station__pending">
           <p className="tape-storage-station__pending-text">
-            A fresh reel for <strong>{tape!.message || '(blank)'}</strong> is
-            ready. Drag it onto the rack, or press Store.
+            The reel on the tape drive (<strong>{tape!.message || '(blank)'}</strong>)
+            can be filed here. Drag it onto the rack, or press Store.
           </p>
           <div className="tape-storage-station__pending-row">
             <div
@@ -64,7 +101,8 @@ export function TapeStorageStation() {
       ) : (
         <p className="tape-storage-station__empty">
           No reel waiting. Wind a loaded deck to tape at the Tape drive to make
-          a reel you can file here.
+          a reel you can file here. Tap a filed reel to load it back onto the
+          drive.
         </p>
       )}
 
@@ -88,11 +126,11 @@ export function TapeStorageStation() {
         ) : (
           <ul className="tape-rack__reels">
             {reels.map((reel) => (
-              <li key={reel.id}>
+              <li key={reel.id} className="tape-rack__item">
                 <motion.button
                   type="button"
                   className="tape-rack__reel"
-                  onClick={() => room.loadReel(reel.id)}
+                  onClick={() => doLoad(reel.id, reel.message)}
                   aria-label={`Load reel back onto the drive: ${reel.message || '(blank)'}`}
                   initial={reducedMotion ? false : { opacity: 0, y: -8, scale: 0.8 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -103,6 +141,35 @@ export function TapeStorageStation() {
                     {truncate(reel.message || '(blank)', 14)}
                   </span>
                 </motion.button>
+                {confirmDelete === reel.id ? (
+                  <span className="tape-rack__confirm">
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn--danger"
+                      onClick={() => doDelete(reel.id, reel.message)}
+                      aria-label={`Yes, delete reel ${reel.message}`}
+                    >
+                      <Check size={16} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      onClick={() => setConfirmDelete(null)}
+                      aria-label="Keep this reel"
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setConfirmDelete(reel.id)}
+                    aria-label={`Delete reel ${reel.message || '(blank)'}`}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -110,6 +177,10 @@ export function TapeStorageStation() {
       </div>
     </div>
   );
+}
+
+function short(s: string): string {
+  return s.length > 24 ? `${s.slice(0, 23)}…` : s;
 }
 
 function truncate(s: string, n: number): string {

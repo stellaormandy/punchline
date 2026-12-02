@@ -15,12 +15,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Disc3 } from 'lucide-react';
+import { Archive, CheckCircle2, Disc3 } from 'lucide-react';
+import { TAPE_DENSITY_CPI, tapeInches } from '../../lib/machines.js';
 import { useRoomState, type WoundTape } from '../RoomStateProvider.js';
 import { usePrefersReducedMotion } from '../usePrefersReducedMotion.js';
 
-/** How long the "winding" burst animation runs before the tape is ready (ms). */
-const WIND_MS = 1600;
+/** How long winding takes before the tape is confirmed ready (ms). */
+const WIND_MS = 4000;
 
 export function TapeDriveStation() {
   const room = useRoomState();
@@ -28,6 +29,7 @@ export function TapeDriveStation() {
   const { loadedDeck, tape } = room;
 
   const [winding, setWinding] = useState(false);
+  const [justWound, setJustWound] = useState(false);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
@@ -40,16 +42,20 @@ export function TapeDriveStation() {
     if (!loadedDeck || winding) return;
     const wound = room.windToTape();
     if (!wound) return;
+    setJustWound(false);
+    room.addLog(`CPU → Tape drive: writing ${wound.message.length} characters to tape`);
     if (reducedMotion) {
-      // End state immediately: the strip is already set by windToTape.
+      setJustWound(true);
       return;
     }
     setWinding(true);
-    timer.current = window.setTimeout(() => setWinding(false), WIND_MS);
+    room.pulse('tape', 'wind', WIND_MS);
+    room.pulse('cpu', 'busy', WIND_MS);
+    timer.current = window.setTimeout(() => {
+      setWinding(false);
+      setJustWound(true);
+    }, WIND_MS);
   };
-
-  // The strip to show: the just-wound tape (or the existing one on the drive).
-  const showTape = tape;
 
   return (
     <div className="tape-drive-station">
@@ -59,7 +65,7 @@ export function TapeDriveStation() {
         </p>
       ) : (
         <p className="tape-drive-station__empty">
-          Nothing is loaded. Insert a deck at the Card reader, or load a reel
+          Nothing is loaded. Read a deck at the Card reader, or load a reel
           from Tape storage, then come back to wind it to tape.
         </p>
       )}
@@ -74,24 +80,57 @@ export function TapeDriveStation() {
         disabled={!loadedDeck || winding}
       >
         <Disc3 size={18} aria-hidden="true" />
-        {winding ? 'Winding…' : 'Wind to tape'}
+        {winding ? 'Winding…' : tape ? 'Wind again' : 'Wind to tape'}
       </button>
 
-      {showTape && (
-        <TapeStrip tape={showTape} animated={!reducedMotion && !winding} />
+      {winding && (
+        <div className="machine-progress" role="progressbar" aria-label="Winding tape">
+          <div className="machine-progress__bar" style={{ animationDuration: `${WIND_MS}ms` }} />
+        </div>
+      )}
+
+      {tape && (
+        <TapeStrip tape={tape} animated={winding && !reducedMotion} durationMs={WIND_MS} />
+      )}
+
+      {tape && justWound && !winding && (
+        <div className="notice notice--success" role="status">
+          <CheckCircle2 size={16} aria-hidden="true" />
+          <span>
+            Wound to tape: {tape.message.length} characters, about{' '}
+            {formatInches(tapeInches(tape.message))} of tape at {TAPE_DENSITY_CPI} characters
+            per inch.
+          </span>
+        </div>
+      )}
+
+      {tape && !winding && (
+        <button type="button" className="btn btn--secondary" onClick={() => room.setFocusedId('tapeStorage')}>
+          <Archive size={18} aria-hidden="true" />
+          File this reel at Tape storage
+        </button>
       )}
     </div>
   );
+}
+
+function formatInches(n: number): string {
+  if (n < 0.01) return 'a hair';
+  return `${n < 0.1 ? n.toFixed(2) : n.toFixed(1)} inches`;
 }
 
 /** Two reels over a vacuum column; spin in bursts while `spinning`. */
 function ReelPair({ spinning }: { spinning: boolean }) {
   // "Bursts": alternate fast spin then pause, suggested by a variable spring.
   const spin = spinning
-    ? { rotate: [0, 160, 200, 420, 480, 720] }
+    ? { rotate: [0, 200, 230, 560, 590, 950, 975, 1320, 1440] }
     : { rotate: 0 };
   const transition = spinning
-    ? { duration: 1.6, ease: 'easeInOut' as const, times: [0, 0.2, 0.35, 0.6, 0.75, 1] }
+    ? {
+        duration: WIND_MS / 1000,
+        ease: 'easeInOut' as const,
+        times: [0, 0.12, 0.2, 0.36, 0.44, 0.62, 0.7, 0.88, 1],
+      }
     : { duration: 0 };
   return (
     <svg
@@ -111,7 +150,7 @@ function ReelPair({ spinning }: { spinning: boolean }) {
         rx="4"
         fill="#1D49A7"
         animate={spinning ? { y: [82, 92, 82] } : { y: 82 }}
-        transition={spinning ? { duration: 0.8, repeat: 1, ease: 'easeInOut' } : { duration: 0 }}
+        transition={spinning ? { duration: 0.8, repeat: 4, ease: 'easeInOut' } : { duration: 0 }}
       />
       {[66, 114].map((cx, i) => (
         <motion.g
@@ -143,7 +182,17 @@ function ReelPair({ spinning }: { spinning: boolean }) {
 }
 
 /** The wound message as a strip of 7-track dots, one stripe per character. */
-function TapeStrip({ tape, animated }: { tape: WoundTape; animated: boolean }) {
+function TapeStrip({
+  tape,
+  animated,
+  durationMs,
+}: {
+  tape: WoundTape;
+  animated: boolean;
+  durationMs: number;
+}) {
+  // Spread the stripes across the winding time so the tape fills as it winds.
+  const step = tape.tracks.length > 0 ? (durationMs / 1000 - 0.3) / tape.tracks.length : 0;
   return (
     <section className="inset-group tape-strip" aria-label="Wound tape, 7-track dot strip">
       <h3 className="tape-strip__title">On tape ({tape.tracks.length} characters)</h3>
@@ -158,7 +207,7 @@ function TapeStrip({ tape, animated }: { tape: WoundTape; animated: boolean }) {
                   initial={animated ? { opacity: 0, scale: 0.4 } : false}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={
-                    animated ? { delay: ci * 0.02, duration: 0.18 } : { duration: 0 }
+                    animated ? { delay: ci * step, duration: 0.18 } : { duration: 0 }
                   }
                 />
               ))}

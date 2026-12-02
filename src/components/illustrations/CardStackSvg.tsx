@@ -43,6 +43,7 @@ export function CardStackSvg({ className }: IllustrationProps) {
       ))}
 
       {/* Distinct top card — animatable group */}
+      <g data-anim="cardstack-lift">
       <g data-anim="cardstack-top" transform="rotate(3 100 100)">
         <rect x={42} y={34} width={132} height={44} rx={6} fill={P.cream} stroke={P.midGrey} strokeWidth="2" />
         {/* cut top-left corner hint */}
@@ -55,6 +56,7 @@ export function CardStackSvg({ className }: IllustrationProps) {
         {[0, 1, 2, 3, 4, 5, 6].map((i) => (
           <rect key={`hole-${i}`} x={59 + i * 15} y={52} width={4} height={12} rx={1.5} fill={P.nearBlack} />
         ))}
+      </g>
       </g>
     </svg>
   );

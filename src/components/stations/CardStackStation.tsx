@@ -20,7 +20,7 @@
  * `Card` component supplies alt text through its `aria-label` (14.2).
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -28,6 +28,9 @@ import {
   Inbox,
   PencilLine,
   Share2,
+  Disc3,
+  ScanLine,
+  Printer as PrinterIcon,
   Trash2,
 } from 'lucide-react';
 import type { ColumnPunches } from '../../lib/hollerith.js';
@@ -36,12 +39,13 @@ import type { SavedDeck } from '../../lib/savedDecks.js';
 import { Card } from '../Card.js';
 import { HoleTooltip } from '../HoleTooltip.js';
 import { useDeckStore } from '../DeckStoreProvider.js';
+import { useOptionalRoomState } from '../RoomStateProvider.js';
+import { useFitCardScale } from '../useFitCardScale.js';
 
 /** Visual + textual origin indicator (icon + text, never colour alone). */
 function OriginBadge({ origin }: { origin: SavedDeck['origin'] }) {
-  const isCreated = origin === 'created';
-  const Icon = isCreated ? PencilLine : Inbox;
-  const label = isCreated ? 'Created' : 'Received';
+  const Icon = origin === 'created' ? PencilLine : origin === 'tape' ? Disc3 : Inbox;
+  const label = origin === 'created' ? 'Created' : origin === 'tape' ? 'From tape' : 'Received';
   return (
     <span
       className={`deck-origin deck-origin--${origin}`}
@@ -55,6 +59,7 @@ function OriginBadge({ origin }: { origin: SavedDeck['origin'] }) {
 
 export function CardStackStation() {
   const store = useDeckStore();
+  const room = useOptionalRoomState();
   const { decks } = store;
 
   // The index currently on top of the flip view. Index 0 is the top of the
@@ -155,7 +160,7 @@ export function CardStackStation() {
     }
   }, [activeDeck, downloadBlob]);
 
-  const scale = useMemo(() => cardScaleForViewport(), []);
+  const { ref: stackRef, scale } = useFitCardScale<HTMLDivElement>();
 
   if (decks.length === 0) {
     return (
@@ -183,6 +188,7 @@ export function CardStackStation() {
       {/* Flippable overlapping stack. Cards behind the top one peek out as an
           offset shadow so the deck reads as a physical stack (8.1). */}
       <div
+        ref={stackRef}
         className="card-stack"
         role="group"
         aria-label={`Saved decks, showing deck ${clampedIndex + 1} of ${decks.length}`}
@@ -201,6 +207,8 @@ export function CardStackStation() {
               style={{
                 transform: `translate(${depth * 8}px, ${depth * 8}px)`,
                 zIndex: decks.length - depth,
+                // Peek plates are exactly card-sized, sitting behind the card.
+                ...(isTop ? {} : { width: 1475 * scale, height: 650 * scale }),
               }}
               aria-hidden={!isTop}
             >
@@ -280,6 +288,26 @@ export function CardStackStation() {
               <Download size={18} aria-hidden="true" />
               Save PNG
             </button>
+            {room && (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => room.setFocusedId('reader')}
+              >
+                <ScanLine size={18} aria-hidden="true" />
+                Feed to card reader
+              </button>
+            )}
+            {room && (
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => room.setFocusedId('printer')}
+              >
+                <PrinterIcon size={18} aria-hidden="true" />
+                Print it
+              </button>
+            )}
             <button
               type="button"
               className="btn btn--secondary card-stack__delete"
@@ -307,8 +335,3 @@ export function CardStackStation() {
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 /** Pick a display scale that fits a phone viewport (mirrors Compose). */
-function cardScaleForViewport(): number {
-  if (typeof window === 'undefined') return 0.55;
-  const available = Math.min(window.innerWidth - 48, 1200);
-  return Math.min(0.82, available / 1475);
-}

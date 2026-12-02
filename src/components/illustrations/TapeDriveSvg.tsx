@@ -64,14 +64,18 @@ export function TapeDriveSvg({ className }: IllustrationProps) {
 
       {/* Reels — animatable group (one near-black, one tan, each a light hub) */}
       <g data-anim="tape-reels">
-        {/* left reel: near-black */}
-        <circle cx="66" cy="66" r="26" fill={P.nearBlack} />
-        {reelSpokes(66, 66, 22, P.charcoal)}
-        <circle cx="66" cy="66" r="9" fill={P.cream} />
+        {/* left reel: near-black (each reel is its own group so it can spin) */}
+        <g data-anim="reel" data-reel="left">
+          <circle cx="66" cy="66" r="26" fill={P.nearBlack} />
+          {reelSpokes(66, 66, 22, P.charcoal)}
+          <circle cx="66" cy="66" r="9" fill={P.cream} />
+        </g>
         {/* right reel: tan */}
-        <circle cx="114" cy="66" r="26" fill={P.tan} />
-        {reelSpokes(114, 66, 22, P.midGrey)}
-        <circle cx="114" cy="66" r="9" fill={P.cream} />
+        <g data-anim="reel" data-reel="right">
+          <circle cx="114" cy="66" r="26" fill={P.tan} />
+          {reelSpokes(114, 66, 22, P.midGrey)}
+          <circle cx="114" cy="66" r="9" fill={P.cream} />
+        </g>
       </g>
 
       {/* Tan bar below the reels */}

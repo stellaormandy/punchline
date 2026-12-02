@@ -45,6 +45,12 @@ import { CardStackStation } from './stations/CardStackStation.js';
 import { CardReaderStation } from './stations/CardReaderStation.js';
 import { TapeDriveStation } from './stations/TapeDriveStation.js';
 import { TapeStorageStation } from './stations/TapeStorageStation.js';
+import { CardOutputStation } from './stations/CardOutputStation.js';
+import { PrinterStation } from './stations/PrinterStation.js';
+import { SorterStation } from './stations/SorterStation.js';
+import { CpuStation } from './stations/CpuStation.js';
+import { useRoomState } from './RoomStateProvider.js';
+import '../styles/room-anim.css';
 
 /** Framer Motion spring for camera moves (when motion is allowed). */
 const CAMERA_SPRING = { type: 'spring', stiffness: 120, damping: 22, mass: 0.9 } as const;
@@ -68,6 +74,14 @@ function stationControls(id: StationId) {
       return <TapeDriveStation />;
     case 'tapeStorage':
       return <TapeStorageStation />;
+    case 'cardOutput':
+      return <CardOutputStation />;
+    case 'printer':
+      return <PrinterStation />;
+    case 'sorter':
+      return <SorterStation />;
+    case 'cpu':
+      return <CpuStation />;
     default:
       return <p className="room__panel-soon">Hands-on controls for this machine are coming soon.</p>;
   }
@@ -99,7 +113,11 @@ export interface RoomProps {
 
 export function Room({ scene = SCENE }: RoomProps) {
   const reducedMotion = usePrefersReducedMotion();
-  const [focusedId, setFocusedId] = useState<StationId | null>(null);
+  // Focus lives in shared room state so stations can send the user to
+  // another machine (e.g. "Feed to card reader").
+  const room = useRoomState();
+  const { focusedId, setFocusedId, activity } = room;
+  const busy = Object.keys(activity).length > 0;
   const { ref: roomRef, size } = useElementSize<HTMLDivElement>();
   const isMobile = size.w < MOBILE_BREAKPOINT;
 
@@ -126,8 +144,8 @@ export function Room({ scene = SCENE }: RoomProps) {
     return frameRegion(region, size.w, size.h, { x: 0, y: 0, w: size.w - panel, h: size.h });
   }, [focusedId, callouts, scene, size, isMobile]);
 
-  const openStation = useCallback((id: StationId) => setFocusedId(id), []);
-  const goHome = useCallback(() => setFocusedId(null), []);
+  const openStation = useCallback((id: StationId) => setFocusedId(id), [setFocusedId]);
+  const goHome = useCallback(() => setFocusedId(null), [setFocusedId]);
 
   // Escape anywhere returns home.
   useEffect(() => {
@@ -168,6 +186,7 @@ export function Room({ scene = SCENE }: RoomProps) {
     <div
       ref={roomRef}
       className={`room room-scope${isMobile ? ' room--mobile' : ''}`}
+      data-busy={busy ? 'true' : undefined}
       data-focused={focusedId ?? 'none'}
     >
       <motion.svg
@@ -192,6 +211,7 @@ export function Room({ scene = SCENE }: RoomProps) {
             <g
               key={s.id}
               className={`room__station${focusedId === s.id ? ' is-focused' : ''}`}
+              data-activity={activity[s.id]}
               role="button"
               tabIndex={0}
               aria-label={`Open ${s.label}`}

@@ -22,7 +22,7 @@ export const SAVED_DECKS_KEY = 'punchline.savedDecks.v1';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 /** The recorded source of a saved deck. */
-export type DeckOrigin = 'created' | 'received';
+export type DeckOrigin = 'created' | 'received' | 'tape';
 
 /**
  * The canonical record we persist. We store the SOURCE MESSAGE plus metadata
@@ -38,7 +38,8 @@ export interface SavedDeckRecord {
   /**
    * Where the deck came from: 'created' when punched by the user at the
    * Keypunch station, 'received' when decoded from a friend's image at the
-   * Card reader station.
+   * Card reader station, 'tape' when the computer punched it from a tape at
+   * the Card output.
    */
   origin: DeckOrigin;
 }
@@ -75,7 +76,7 @@ export function serializeDecks(records: readonly SavedDeckRecord[]): string {
 
 /** A valid DeckOrigin, else null. */
 function coerceOrigin(value: unknown): DeckOrigin | null {
-  return value === 'created' || value === 'received' ? value : null;
+  return value === 'created' || value === 'received' || value === 'tape' ? value : null;
 }
 
 /**
