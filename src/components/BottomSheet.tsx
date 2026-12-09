@@ -52,7 +52,7 @@ export function BottomSheet({ open, onClose, children, title }: BottomSheetProps
   if (!open || typeof document === 'undefined') return null;
 
   return createPortal(
-    <>
+    <div className="sheet-scope">
       {/* Backdrop */}
       <div
         className="bottom-sheet__backdrop"
@@ -79,7 +79,7 @@ export function BottomSheet({ open, onClose, children, title }: BottomSheetProps
           Done
         </button>
       </div>
-    </>,
+    </div>,
     document.body,
   );
 }

@@ -522,7 +522,8 @@
    values, so the Room stays light even when the OS requests dark.
    `color-scheme: light` keeps form controls and scrollbars light too.
 */
-.room-scope {
+.room-scope,
+.sheet-scope {
   color-scheme: light;
 
   /* Background layers (light) */
@@ -557,6 +558,13 @@
 
   color: var(--color-label);
   background-color: #ffffff;
+}
+
+/* Bottom sheets are portaled to <body>, outside .room-scope, so they get the
+   same light tokens from this wrapper. `display: contents` keeps it out of
+   layout; custom properties still inherit through it. */
+.sheet-scope {
+  display: contents;
 }
 
 /* ── Room: white surface with a subtle dot-grid pattern (5.3) ─────────── */
