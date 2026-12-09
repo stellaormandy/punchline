@@ -1,9 +1,15 @@
 /**
  * BottomSheet.tsx — slide-up sheet host.
  * Keyboard-dismissible (Escape), focus-trapped, respects reduced-motion.
+ *
+ * Rendered into document.body via a portal: the sheet is often opened from
+ * inside the Room's station panel, which is animated with a transform and
+ * scrolls. A transformed ancestor becomes the containing block for
+ * `position: fixed`, which trapped and clipped the sheet inside the panel.
  */
 
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface BottomSheetProps {
   open: boolean;
@@ -20,7 +26,11 @@ export function BottomSheet({ open, onClose, children, title }: BottomSheetProps
   useEffect(() => {
     if (!open) return;
     const handler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        // Close only the sheet, not the station the Room has open behind it.
+        e.stopPropagation();
+        onClose();
+      }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
@@ -39,9 +49,9 @@ export function BottomSheet({ open, onClose, children, title }: BottomSheetProps
     }
   }, [open]);
 
-  if (!open) return null;
+  if (!open || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <>
       {/* Backdrop */}
       <div
@@ -69,6 +79,7 @@ export function BottomSheet({ open, onClose, children, title }: BottomSheetProps
           Done
         </button>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
